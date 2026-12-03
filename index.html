@@ -7,145 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com/3.4.17">
-/* ================= 9. OFFLINE-FIRST + SUPABASE SYNC & PWA ================= */
-let sbClient = null;
-let syncTimer = null;
-
-function setSyncBadge(text, colorVar) {
-  const el = document.getElementById('sync-status-label');
-  if (el) { el.textContent = text; el.style.color = colorVar || 'var(--muted)'; }
-}
-
-function initSupabaseClient() {
-  if (window.supabase && state.supabase && state.supabase.url && state.supabase.key) {
-    try {
-      sbClient = window.supabase.createClient(state.supabase.url, state.supabase.key);
-      return true;
-    } catch (e) { sbClient = null; }
-  }
-  return false;
-}
-
-async function syncWithCloud(forcePull = false) {
-  if (!navigator.onLine) {
-    setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
-    return;
-  }
-  if (!sbClient && !initSupabaseClient()) {
-    setSyncBadge('ذخیره محلی (بدون ابر)', 'var(--muted)');
-    return;
-  }
-  try {
-    const { data: { session } } = await sbClient.auth.getSession();
-    if (!session) {
-      setSyncBadge('نیاز به ورود برای همگام‌سازی', 'var(--warn-ink)');
-      return;
-    }
-    state.user = { email: session.user.email, loggedIn: true };
-    setSyncBadge('در حال همگام‌سازی...', 'var(--sky-ink)');
-
-    const { data: remoteRow } = await sbClient
-      .from('planner_state')
-      .select('data, updated_at')
-      .eq('user_id', session.user.id)
-      .maybeSingle();
-
-    const localUpdated = Number(state.updatedAt || 0);
-    const remoteUpdated = remoteRow ? Number(remoteRow.updated_at || 0) : 0;
-
-    if (remoteRow && remoteUpdated > localUpdated && (forcePull || !state.pendingSync)) {
-      state = { ...buildInitialState(), ...remoteRow.data, updatedAt: remoteUpdated, pendingSync: false };
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      renderApp();
-      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
-      return;
-    }
-
-    const payload = { ...state };
-    delete payload.pendingSync;
-    const nowTs = Date.now();
-    const { error } = await sbClient.from('planner_state').upsert({
-      user_id: session.user.id,
-      data: payload,
-      updated_at: nowTs
-    });
-    if (!error) {
-      state.updatedAt = nowTs;
-      state.pendingSync = false;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
-    } else {
-      setSyncBadge('خطای همگام‌سازی (محلی امن است)', 'var(--danger-ink)');
-    }
-  } catch (err) {
-    setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
-  }
-}
-
-const origSaveState = saveState;
-saveState = function() {
-  state.updatedAt = Date.now();
-  state.pendingSync = true;
-  origSaveState();
-  if (!navigator.onLine) {
-    setSyncBadge('آفلاین (در صف همگام‌سازی)', 'var(--warn-ink)');
-    return;
-  }
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => syncWithCloud(false), 1200);
-};
-
-// Override Login button for real Supabase Auth when configured
-document.getElementById('save-login-btn').onclick = async () => {
-  const email = document.getElementById('login-email-input').value.trim();
-  const password = (document.getElementById('login-pass-input')?.value || '').trim();
-  if (!email) return showToast('ایمیل را وارد کنید');
-
-  if (initSupabaseClient() && password) {
-    try {
-      let res = await sbClient.auth.signInWithPassword({ email, password });
-      if (res.error && res.error.message.toLowerCase().includes('invalid login')) {
-        res = await sbClient.auth.signUp({ email, password });
-      }
-      if (res.error) { showToast(res.error.message); return; }
-      state.user = { email, loggedIn: true };
-      document.getElementById('login-modal').classList.add('hidden');
-      await syncWithCloud(true);
-      renderApp();
-      showToast('ورود ابری انجام شد و همیشه متصل می‌ماند');
-      return;
-    } catch (e) {}
-  }
-  state.user = { email, loggedIn: true };
-  document.getElementById('login-modal').classList.add('hidden');
-  renderApp();
-  showToast('نشست یک‌باره ذخیره شد');
-};
-
-document.getElementById('logout-btn').onclick = async () => {
-  if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
-  state.user = { email: '', loggedIn: false };
-  document.getElementById('login-modal').classList.add('hidden');
-  renderApp();
-  showToast('خارج شدید');
-};
-
-window.addEventListener('online', () => {
-  showToast('اتصال اینترنت برقرار شد! در حال همگام‌سازی...');
-  syncWithCloud(false);
-});
-window.addEventListener('offline', () => {
-  setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
-});
-window.addEventListener('DOMContentLoaded', () => {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-  initSupabaseClient();
-  syncWithCloud(true);
-});
-</script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -286,6 +148,7 @@ window.addEventListener('DOMContentLoaded', () => {
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
   <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <meta name="theme-color" content="#111317">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3124,6 +2987,146 @@ document.getElementById('mob-pomo-log').onclick = () => logPomoTimeToTask(false)
 document.getElementById('mob-pomo-reset').onclick = resetPomo;
 
 window.addEventListener('DOMContentLoaded', () => { updatePomoUI(); renderApp(); });
+</script>
+
+<script>
+/* ================= 9. OFFLINE-FIRST + SUPABASE SYNC & PWA ================= */
+let sbClient = null;
+let syncTimer = null;
+
+function setSyncBadge(text, colorVar) {
+  const el = document.getElementById('sync-status-label');
+  if (el) { el.textContent = text; el.style.color = colorVar || 'var(--muted)'; }
+}
+
+function initSupabaseClient() {
+  if (window.supabase && state.supabase && state.supabase.url && state.supabase.key) {
+    try {
+      sbClient = window.supabase.createClient(state.supabase.url, state.supabase.key);
+      return true;
+    } catch (e) { sbClient = null; }
+  }
+  return false;
+}
+
+async function syncWithCloud(forcePull = false) {
+  if (!navigator.onLine) {
+    setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+    return;
+  }
+  if (!sbClient && !initSupabaseClient()) {
+    setSyncBadge('ذخیره محلی (بدون ابر)', 'var(--muted)');
+    return;
+  }
+  try {
+    const { data: { session } } = await sbClient.auth.getSession();
+    if (!session) {
+      setSyncBadge('نیاز به ورود برای همگام‌سازی', 'var(--warn-ink)');
+      return;
+    }
+    state.user = { email: session.user.email, loggedIn: true };
+    setSyncBadge('در حال همگام‌سازی...', 'var(--sky-ink)');
+
+    const { data: remoteRow } = await sbClient
+      .from('planner_state')
+      .select('data, updated_at')
+      .eq('user_id', session.user.id)
+      .maybeSingle();
+
+    const localUpdated = Number(state.updatedAt || 0);
+    const remoteUpdated = remoteRow ? Number(remoteRow.updated_at || 0) : 0;
+
+    if (remoteRow && remoteUpdated > localUpdated && (forcePull || !state.pendingSync)) {
+      state = { ...buildInitialState(), ...remoteRow.data, updatedAt: remoteUpdated, pendingSync: false };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      renderApp();
+      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
+      return;
+    }
+
+    const payload = { ...state };
+    delete payload.pendingSync;
+    const nowTs = Date.now();
+    const { error } = await sbClient.from('planner_state').upsert({
+      user_id: session.user.id,
+      data: payload,
+      updated_at: nowTs
+    });
+    if (!error) {
+      state.updatedAt = nowTs;
+      state.pendingSync = false;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
+    } else {
+      setSyncBadge('خطای همگام‌سازی (محلی امن است)', 'var(--danger-ink)');
+    }
+  } catch (err) {
+    setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+  }
+}
+
+const origSaveState = saveState;
+saveState = function() {
+  state.updatedAt = Date.now();
+  state.pendingSync = true;
+  origSaveState();
+  if (!navigator.onLine) {
+    setSyncBadge('آفلاین (در صف همگام‌سازی)', 'var(--warn-ink)');
+    return;
+  }
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncWithCloud(false), 1200);
+};
+
+// Override Login button for real Supabase Auth when configured
+document.getElementById('save-login-btn').onclick = async () => {
+  const email = document.getElementById('login-email-input').value.trim();
+  const password = (document.getElementById('login-pass-input')?.value || '').trim();
+  if (!email) return showToast('ایمیل را وارد کنید');
+
+  if (initSupabaseClient() && password) {
+    try {
+      let res = await sbClient.auth.signInWithPassword({ email, password });
+      if (res.error && res.error.message.toLowerCase().includes('invalid login')) {
+        res = await sbClient.auth.signUp({ email, password });
+      }
+      if (res.error) { showToast(res.error.message); return; }
+      state.user = { email, loggedIn: true };
+      document.getElementById('login-modal').classList.add('hidden');
+      await syncWithCloud(true);
+      renderApp();
+      showToast('ورود ابری انجام شد و همیشه متصل می‌ماند');
+      return;
+    } catch (e) {}
+  }
+  state.user = { email, loggedIn: true };
+  document.getElementById('login-modal').classList.add('hidden');
+  renderApp();
+  showToast('نشست یک‌باره ذخیره شد');
+};
+
+document.getElementById('logout-btn').onclick = async () => {
+  if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
+  state.user = { email: '', loggedIn: false };
+  document.getElementById('login-modal').classList.add('hidden');
+  renderApp();
+  showToast('خارج شدید');
+};
+
+window.addEventListener('online', () => {
+  showToast('اتصال اینترنت برقرار شد! در حال همگام‌سازی...');
+  syncWithCloud(false);
+});
+window.addEventListener('offline', () => {
+  setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+});
+window.addEventListener('DOMContentLoaded', () => {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  initSupabaseClient();
+  syncWithCloud(true);
+});
 </script>
 </body>
 </html>

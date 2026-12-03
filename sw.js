@@ -1,9 +1,11 @@
-const CACHE_NAME = 'pastel-planner-cache-v2';
+const CACHE_NAME = 'pastel-planner-cache-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 const CDN_ASSETS = [
   'https://cdn.tailwindcss.com/3.4.17',
