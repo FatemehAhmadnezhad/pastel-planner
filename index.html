@@ -619,6 +619,56 @@ window.addEventListener('DOMContentLoaded', () => {
     </div>
   </div>
 
+    <!-- Jalali Calendar Picker Modal -->
+  <div id="jcal-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-xs w-full p-4">
+      <div class="flex items-center justify-between mb-3">
+        <button type="button" id="jcal-prev-m" class="p-1.5 rounded-lg surface-box"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+        <div id="jcal-month-title" class="font-extrabold text-sm"></div>
+        <button type="button" id="jcal-next-m" class="p-1.5 rounded-lg surface-box"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-muted mb-1.5">
+        <div>شنبه</div><div>۱ش</div><div>۲ش</div><div>۳ش</div><div>۴ش</div><div>۵ش</div><div style="color:var(--danger-ink);">جمعه</div>
+      </div>
+      <div id="jcal-days-grid" class="grid grid-cols-7 gap-1"></div>
+      <div class="flex items-center justify-between mt-3 pt-2 border-t" style="border-color:var(--border);">
+        <button type="button" id="jcal-today-btn" class="px-3 py-1 rounded-lg text-xs font-bold" style="background:var(--brand-bg);color:var(--brand-ink);">امروز</button>
+        <button type="button" id="close-jcal-modal" class="px-3 py-1 rounded-lg surface-box text-xs font-bold text-muted">بستن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Pomodoro & Timer Control Modal -->
+  <div id="mob-pomo-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-xs w-full p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="timer" class="w-4 h-4" style="color:var(--brand-ink);"></i> پومودورو و تایمر</h2>
+        <button type="button" id="close-mob-pomo-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex rounded-lg p-0.5 border text-xs font-bold" style="background:var(--surface);border-color:var(--border);">
+          <button type="button" id="mob-mode-pomo" class="px-2.5 py-1 rounded-md text-white" style="background:var(--brand-solid);">پومودورو</button>
+          <button type="button" id="mob-mode-timer" class="px-2.5 py-1 rounded-md text-muted">تایمر</button>
+        </div>
+        <span id="mob-pomo-clock" class="font-extrabold text-xl tabular-nums" style="color:var(--brand-ink);">25:00</span>
+      </div>
+      <div id="mob-pomo-dur-row" class="flex items-center justify-between gap-2 mb-3 text-xs text-muted">
+        <span>مدت پومودورو (دقیقه):</span>
+        <input id="mob-pomo-mins" type="number" min="1" max="180" value="25" class="w-16 px-2 py-1 rounded-lg border text-center font-bold">
+      </div>
+      <label class="flex items-center gap-2 text-xs font-semibold mb-2 cursor-pointer text-muted">
+        <input id="mob-pomo-focus-chk" type="checkbox" class="rounded">
+        <span>فقط فوکوس (بدون انتخاب تسک)</span>
+      </label>
+      <div id="mob-pomo-task-label" class="text-xs text-muted truncate mb-4 p-2 rounded-xl surface-box">تسکی انتخاب نشده</div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="mob-pomo-toggle" class="flex-1 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">شروع</button>
+        <button type="button" id="mob-pomo-log" class="px-3 py-2 rounded-xl text-xs font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">ثبت</button>
+        <button type="button" id="mob-pomo-reset" class="px-3 py-2 rounded-xl text-xs font-semibold border text-muted" style="border-color:var(--border);">ریست</button>
+      </div>
+    </div>
+  </div>
+
   <div id="photo-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
     <div class="relative max-w-2xl w-full">
       <button type="button" id="close-photo-modal" class="absolute -top-10 left-0 text-white p-2 rounded-full bg-black/50"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -700,27 +750,56 @@ function formatJalaliFull(iso) { const j = isoToJalali(iso); return `${j.wdName}
 function formatJalaliShort(iso) { const j = isoToJalali(iso); return `${toPersianDigits(j.jd)} ${j.mName}`; }
 
 function renderJalaliPickerHTML(prefix, isoValue) {
-  const j = isoToJalali(isoValue || TODAY_ISO);
-  const years = [j.jy - 1, j.jy, j.jy + 1];
+  const val = isoValue || TODAY_ISO;
   return `
-    <div class="inline-flex items-center gap-1" data-jpicker="${prefix}">
-      <select id="${prefix}-jd" class="px-1.5 py-1.5 rounded-xl border text-xs">
-        ${Array.from({ length: 31 }, (_, i) => i + 1).map(d => `<option value="${d}" ${d === j.jd ? 'selected' : ''}>${toPersianDigits(d)}</option>`).join('')}
-      </select>
-      <select id="${prefix}-jm" class="px-1.5 py-1.5 rounded-xl border text-xs">
-        ${J_MONTHS.slice(1).map((m, idx) => `<option value="${idx + 1}" ${(idx + 1) === j.jm ? 'selected' : ''}>${m}</option>`).join('')}
-      </select>
-      <select id="${prefix}-jy" class="px-1.5 py-1.5 rounded-xl border text-xs">
-        ${years.map(y => `<option value="${y}" ${y === j.jy ? 'selected' : ''}>${toPersianDigits(y)}</option>`).join('')}
-      </select>
+    <div class="inline-flex items-center" data-jpicker="${prefix}">
+      <input type="hidden" id="${prefix}-iso" value="${val}">
+      <button type="button" data-action="open-jcal" data-prefix="${prefix}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold hover:opacity-85 transition" style="background:var(--surface);border-color:var(--border);color:var(--ink);">
+        <i data-lucide="calendar" class="w-3.5 h-3.5" style="color:var(--brand-ink);"></i>
+        <span id="${prefix}-label">${formatJalaliFull(val)}</span>
+      </button>
     </div>
   `;
 }
 function readJalaliPickerISO(prefix) {
-  const jd = Number(document.getElementById(`${prefix}-jd`).value);
-  const jm = Number(document.getElementById(`${prefix}-jm`).value);
-  const jy = Number(document.getElementById(`${prefix}-jy`).value);
-  return jalaliToISO(jy, jm, jd);
+  const el = document.getElementById(`${prefix}-iso`);
+  return (el && el.value) || TODAY_ISO;
+}
+
+let jcalTargetPrefix = '';
+let jcalViewYear = isoToJalali(TODAY_ISO).jy;
+let jcalViewMonth = isoToJalali(TODAY_ISO).jm;
+
+function openJalaliCalendarModal(prefix) {
+  jcalTargetPrefix = prefix;
+  const curISO = readJalaliPickerISO(prefix);
+  const j = isoToJalali(curISO);
+  jcalViewYear = j.jy;
+  jcalViewMonth = j.jm;
+  renderJalaliCalendarGrid();
+  document.getElementById('jcal-modal').classList.remove('hidden');
+}
+
+function renderJalaliCalendarGrid() {
+  document.getElementById('jcal-month-title').textContent = `${J_MONTHS[jcalViewMonth]} ${toPersianDigits(jcalViewYear)}`;
+  const len = jalaaliMonthLength(jcalViewYear, jcalViewMonth);
+  const firstISO = jalaliToISO(jcalViewYear, jcalViewMonth, 1);
+  const firstWD = isoToJalali(firstISO).wd;
+  const selectedISO = readJalaliPickerISO(jcalTargetPrefix);
+  let html = '';
+  for (let i = 0; i < firstWD; i++) html += '<div></div>';
+  for (let d = 1; d <= len; d++) {
+    const iso = jalaliToISO(jcalViewYear, jcalViewMonth, d);
+    const isSel = iso === selectedISO;
+    const isToday = iso === TODAY_ISO;
+    const isFri = isoToJalali(iso).wd === 6;
+    const st = isSel
+      ? 'background:var(--brand-solid);color:#FFFFFF;font-weight:800;'
+      : isToday ? 'background:var(--brand-bg);color:var(--brand-ink);border:1px solid var(--brand-solid);font-weight:800;'
+      : isFri ? 'background:var(--surface);color:var(--danger-ink);' : 'background:var(--surface);color:var(--ink);';
+    html += `<button type="button" data-action="pick-jcal-day" data-iso="${iso}" class="py-1.5 rounded-lg text-xs text-center transition hover:opacity-80" style="${st}">${toPersianDigits(d)}</button>`;
+  }
+  document.getElementById('jcal-days-grid').innerHTML = html;
 }
 
 /* ================= 2. CONSTANTS & INITIAL STATE ================= */
@@ -891,6 +970,26 @@ function updatePomoUI() {
     modeTimerBtn.style.background = 'var(--brand-solid)'; modeTimerBtn.style.color = '#FFFFFF';
     modePomoBtn.style.background = 'transparent'; modePomoBtn.style.color = 'var(--muted)';
     durRow.classList.add('hidden');
+  }
+  // Sync mobile modal too
+  const mc = document.getElementById('mob-pomo-clock');
+  if (mc) {
+    mc.textContent = str;
+    document.getElementById('mob-pomo-task-label').textContent = pomo.focusOnly ? `فقط فوکوس (${toPersianDigits(state.focusOnlyMinutes || 0)} د)` : (pomo.taskTitle || 'تسکی انتخاب نشده');
+    document.getElementById('mob-pomo-toggle').textContent = pomo.running ? 'توقف' : 'شروع';
+    document.getElementById('mob-pomo-focus-chk').checked = pomo.focusOnly;
+    const mp = document.getElementById('mob-mode-pomo');
+    const mt = document.getElementById('mob-mode-timer');
+    const md = document.getElementById('mob-pomo-dur-row');
+    if (pomo.mode === 'pomo') {
+      mp.style.background = 'var(--brand-solid)'; mp.style.color = '#FFFFFF';
+      mt.style.background = 'transparent'; mt.style.color = 'var(--muted)';
+      md.classList.remove('hidden');
+    } else {
+      mt.style.background = 'var(--brand-solid)'; mt.style.color = '#FFFFFF';
+      mp.style.background = 'transparent'; mp.style.color = 'var(--muted)';
+      md.classList.add('hidden');
+    }
   }
 }
 
@@ -1095,7 +1194,16 @@ function renderDailyView() {
     });
   });
 
-  const allDailyTodos = [...regularTasks, ...projectTodoItems];
+  const PRIO_RANK = { 'بالا': 1, 'متوسط': 2, 'کم': 3 };
+  const allDailyTodos = [...regularTasks, ...projectTodoItems].sort((a, b) => {
+    const aDone = (a.status === 'done' || a.status === 'canceled') ? 1 : 0;
+    const bDone = (b.status === 'done' || b.status === 'canceled') ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+    const da = a.deadline || '9999-99-99';
+    const db = b.deadline || '9999-99-99';
+    if (da !== db) return da.localeCompare(db);
+    return (PRIO_RANK[a.priority] || 2) - (PRIO_RANK[b.priority] || 2);
+  });
   const dayExpenses = state.expenses.filter(e => e.date === iso);
   const dayExpenseSum = dayExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
   const dayShopping = state.shoppingList.filter(s => s.date && (s.date === iso || (s.date < iso && !s.done)));
@@ -2632,7 +2740,16 @@ document.addEventListener('click', (e) => {
   if (!actEl) return;
   const act = actEl.dataset.action;
 
-  if (act === 'goto-view') { state.activeView = actEl.dataset.view; renderApp(); }
+  if (act === 'open-jcal') { openJalaliCalendarModal(actEl.dataset.prefix); }
+  else if (act === 'pick-jcal-day') {
+    const iso = actEl.dataset.iso;
+    const inp = document.getElementById(`${jcalTargetPrefix}-iso`);
+    const lbl = document.getElementById(`${jcalTargetPrefix}-label`);
+    if (inp) inp.value = iso;
+    if (lbl) lbl.textContent = formatJalaliFull(iso);
+    document.getElementById('jcal-modal').classList.add('hidden');
+  }
+  else if (act === 'goto-view') { state.activeView = actEl.dataset.view; renderApp(); }
   else if (act === 'remove-daily-genre') { state.dailySelectedGenres.splice(Number(actEl.dataset.idx), 1); renderApp(); }
   else if (act === 'toggle-goal') { const g = state.goals.find(x => x.id === actEl.dataset.id); if (g) { g.done = !g.done; renderApp(); } }
   else if (act === 'delete-goal') { state.goals = state.goals.filter(x => x.id !== actEl.dataset.id); renderApp(); }
@@ -2825,7 +2942,7 @@ document.getElementById('jump-today-btn').onclick = () => { state.selectedDate =
 document.getElementById('pomo-toggle-btn').onclick = togglePomo;
 document.getElementById('pomo-reset-btn').onclick = resetPomo;
 document.getElementById('pomo-log-btn').onclick = () => logPomoTimeToTask(false);
-document.getElementById('mobile-pomo-pill').onclick = togglePomo;
+document.getElementById('mobile-pomo-pill').onclick = () => { updatePomoUI(); document.getElementById('mob-pomo-modal').classList.remove('hidden'); };
 document.getElementById('pomo-focus-only-chk').onchange = (e) => { pomo.focusOnly = e.target.checked; updatePomoUI(); };
 
 document.getElementById('mode-pomo-btn').onclick = () => { pomo.mode = 'pomo'; resetPomo(); };
@@ -2974,6 +3091,37 @@ document.getElementById('import-json-input').onchange = (e) => {
   };
   reader.readAsText(file);
 };
+
+
+document.getElementById('close-jcal-modal').onclick = () => document.getElementById('jcal-modal').classList.add('hidden');
+document.getElementById('jcal-prev-m').onclick = () => {
+  jcalViewMonth--; if (jcalViewMonth < 1) { jcalViewMonth = 12; jcalViewYear--; }
+  renderJalaliCalendarGrid();
+};
+document.getElementById('jcal-next-m').onclick = () => {
+  jcalViewMonth++; if (jcalViewMonth > 12) { jcalViewMonth = 1; jcalViewYear++; }
+  renderJalaliCalendarGrid();
+};
+document.getElementById('jcal-today-btn').onclick = () => {
+  const inp = document.getElementById(`${jcalTargetPrefix}-iso`);
+  const lbl = document.getElementById(`${jcalTargetPrefix}-label`);
+  if (inp) inp.value = TODAY_ISO;
+  if (lbl) lbl.textContent = formatJalaliFull(TODAY_ISO);
+  document.getElementById('jcal-modal').classList.add('hidden');
+};
+
+document.getElementById('close-mob-pomo-modal').onclick = () => document.getElementById('mob-pomo-modal').classList.add('hidden');
+document.getElementById('mob-mode-pomo').onclick = () => { pomo.mode = 'pomo'; resetPomo(); };
+document.getElementById('mob-mode-timer').onclick = () => { pomo.mode = 'timer'; resetPomo(); };
+document.getElementById('mob-pomo-mins').onchange = (e) => {
+  pomo.configuredMins = Math.max(1, Math.min(180, Number(e.target.value || 25)));
+  document.getElementById('pomo-mins-input').value = pomo.configuredMins;
+  if (pomo.mode === 'pomo' && !pomo.running) { pomo.seconds = pomo.configuredMins * 60; updatePomoUI(); }
+};
+document.getElementById('mob-pomo-focus-chk').onchange = (e) => { pomo.focusOnly = e.target.checked; updatePomoUI(); };
+document.getElementById('mob-pomo-toggle').onclick = togglePomo;
+document.getElementById('mob-pomo-log').onclick = () => logPomoTimeToTask(false);
+document.getElementById('mob-pomo-reset').onclick = resetPomo;
 
 window.addEventListener('DOMContentLoaded', () => { updatePomoUI(); renderApp(); });
 </script>
