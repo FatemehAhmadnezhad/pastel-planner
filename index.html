@@ -1,0 +1,2961 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>پلنر یکپارچه</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17">
+/* ================= 9. OFFLINE-FIRST + SUPABASE SYNC & PWA ================= */
+let sbClient = null;
+let syncTimer = null;
+
+function setSyncBadge(text, colorVar) {
+  const el = document.getElementById('sync-status-label');
+  if (el) { el.textContent = text; el.style.color = colorVar || 'var(--muted)'; }
+}
+
+function initSupabaseClient() {
+  if (window.supabase && state.supabase && state.supabase.url && state.supabase.key) {
+    try {
+      sbClient = window.supabase.createClient(state.supabase.url, state.supabase.key);
+      return true;
+    } catch (e) { sbClient = null; }
+  }
+  return false;
+}
+
+async function syncWithCloud(forcePull = false) {
+  if (!navigator.onLine) {
+    setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+    return;
+  }
+  if (!sbClient && !initSupabaseClient()) {
+    setSyncBadge('ذخیره محلی (بدون ابر)', 'var(--muted)');
+    return;
+  }
+  try {
+    const { data: { session } } = await sbClient.auth.getSession();
+    if (!session) {
+      setSyncBadge('نیاز به ورود برای همگام‌سازی', 'var(--warn-ink)');
+      return;
+    }
+    state.user = { email: session.user.email, loggedIn: true };
+    setSyncBadge('در حال همگام‌سازی...', 'var(--sky-ink)');
+
+    const { data: remoteRow } = await sbClient
+      .from('planner_state')
+      .select('data, updated_at')
+      .eq('user_id', session.user.id)
+      .maybeSingle();
+
+    const localUpdated = Number(state.updatedAt || 0);
+    const remoteUpdated = remoteRow ? Number(remoteRow.updated_at || 0) : 0;
+
+    if (remoteRow && remoteUpdated > localUpdated && (forcePull || !state.pendingSync)) {
+      state = { ...buildInitialState(), ...remoteRow.data, updatedAt: remoteUpdated, pendingSync: false };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      renderApp();
+      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
+      return;
+    }
+
+    const payload = { ...state };
+    delete payload.pendingSync;
+    const nowTs = Date.now();
+    const { error } = await sbClient.from('planner_state').upsert({
+      user_id: session.user.id,
+      data: payload,
+      updated_at: nowTs
+    });
+    if (!error) {
+      state.updatedAt = nowTs;
+      state.pendingSync = false;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
+    } else {
+      setSyncBadge('خطای همگام‌سازی (محلی امن است)', 'var(--danger-ink)');
+    }
+  } catch (err) {
+    setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+  }
+}
+
+const origSaveState = saveState;
+saveState = function() {
+  state.updatedAt = Date.now();
+  state.pendingSync = true;
+  origSaveState();
+  if (!navigator.onLine) {
+    setSyncBadge('آفلاین (در صف همگام‌سازی)', 'var(--warn-ink)');
+    return;
+  }
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncWithCloud(false), 1200);
+};
+
+// Override Login button for real Supabase Auth when configured
+document.getElementById('save-login-btn').onclick = async () => {
+  const email = document.getElementById('login-email-input').value.trim();
+  const password = (document.getElementById('login-pass-input')?.value || '').trim();
+  if (!email) return showToast('ایمیل را وارد کنید');
+
+  if (initSupabaseClient() && password) {
+    try {
+      let res = await sbClient.auth.signInWithPassword({ email, password });
+      if (res.error && res.error.message.toLowerCase().includes('invalid login')) {
+        res = await sbClient.auth.signUp({ email, password });
+      }
+      if (res.error) { showToast(res.error.message); return; }
+      state.user = { email, loggedIn: true };
+      document.getElementById('login-modal').classList.add('hidden');
+      await syncWithCloud(true);
+      renderApp();
+      showToast('ورود ابری انجام شد و همیشه متصل می‌ماند');
+      return;
+    } catch (e) {}
+  }
+  state.user = { email, loggedIn: true };
+  document.getElementById('login-modal').classList.add('hidden');
+  renderApp();
+  showToast('نشست یک‌باره ذخیره شد');
+};
+
+document.getElementById('logout-btn').onclick = async () => {
+  if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
+  state.user = { email: '', loggedIn: false };
+  document.getElementById('login-modal').classList.add('hidden');
+  renderApp();
+  showToast('خارج شدید');
+};
+
+window.addEventListener('online', () => {
+  showToast('اتصال اینترنت برقرار شد! در حال همگام‌سازی...');
+  syncWithCloud(false);
+});
+window.addEventListener('offline', () => {
+  setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+});
+window.addEventListener('DOMContentLoaded', () => {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  initSupabaseClient();
+  syncWithCloud(true);
+});
+</script>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #111317;
+      --card: #191C22;
+      --surface: #22262E;
+      --border: #2E333D;
+      --ink: #EEF0F4;
+      --muted: #98A1B0;
+      /* Neutral-cool UI accent (no pink/red confusion) */
+      --brand-bg: #232A42;
+      --brand-ink: #A5B8FF;
+      --brand-solid: #667EEA;
+      /* Semantic Status Colors */
+      --ok-bg: #182C23;
+      --ok-ink: #5ED399;
+      --sky-bg: #1A2938;
+      --sky-ink: #7AC4F0;
+      --warn-bg: #2E2312;
+      --warn-border: #E89B2D;
+      --warn-ink: #F9C265;
+      --danger-bg: #36171E;
+      --danger-border: #E5485D;
+      --danger-ink: #FF8FA0;
+      --past-bg: #15171C;
+    }
+    [data-theme="light"] {
+      --bg: #F6F7F9;
+      --card: #FFFFFF;
+      --surface: #F1F3F6;
+      --border: #E2E5EC;
+      --ink: #1F2329;
+      --muted: #646B78;
+      --brand-bg: #ECEFFE;
+      --brand-ink: #3D4DC7;
+      --brand-solid: #4F5FE0;
+      --ok-bg: #E6F6EE;
+      --ok-ink: #1E7A4D;
+      --sky-bg: #E6F3FC;
+      --sky-ink: #1C6699;
+      --warn-bg: #FEF5E6;
+      --warn-border: #E08A1E;
+      --warn-ink: #9E5A08;
+      --danger-bg: #FDECEF;
+      --danger-border: #DF384D;
+      --danger-ink: #A81C30;
+      --past-bg: #ECEEF2;
+    }
+    *, *::before, *::after, button, input, select, textarea, option {
+      font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif !important;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      transition: background-color 0.2s, color 0.2s;
+    }
+    .pastel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+    }
+    .surface-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .text-muted { color: var(--muted); }
+    input, select, textarea {
+      background-color: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+
+    .nav-btn { color: var(--muted); }
+    .nav-btn:hover { background-color: var(--surface); color: var(--ink); }
+    .nav-btn.active {
+      background-color: var(--brand-bg);
+      color: var(--brand-ink);
+      font-weight: 700;
+    }
+
+    .toggle-track {
+      width: 40px;
+      height: 22px;
+      background: var(--border);
+      border-radius: 999px;
+      position: relative;
+      transition: background 0.2s;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toggle-track.on { background: var(--ok-ink); }
+    .toggle-thumb {
+      width: 16px;
+      height: 16px;
+      background: #FFFFFF;
+      border-radius: 50%;
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      transition: transform 0.2s;
+    }
+    .toggle-track.on .toggle-thumb { transform: translateX(-18px); }
+
+    input[type="range"].pastel-slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(to left, #7AC4F0, #F9C265, #E87D90);
+      outline: none;
+    }
+    input[type="range"].pastel-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--sky-ink);
+      border: 2px solid var(--card);
+      cursor: pointer;
+    }
+    .color-circle-input {
+      -webkit-appearance: none;
+      border: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      padding: 0;
+      overflow: hidden;
+      background: transparent;
+    }
+    .color-circle-input::-webkit-color-swatch-wrapper { padding: 0; }
+    .color-circle-input::-webkit-color-swatch { border: 2px solid var(--border); border-radius: 50%; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <meta name="theme-color" content="#111317">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+  <div id="toast-box" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Desktop Sidebar -->
+  <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 md:right-0 border-l p-4 z-30" style="background:var(--card);border-color:var(--border);">
+    <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b" style="border-color:var(--border);">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl flex items-center justify-center" style="background:var(--brand-bg);color:var(--brand-ink);">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="font-extrabold text-sm">پلنر پاستلی</div>
+          <div id="sidebar-user-label" class="text-[11px] text-muted">حساب شخصی</div>
+          <div id="sync-status-label" class="text-[10px] font-bold" style="color:var(--ok-ink);">ذخیره آفلاین فعال</div>
+        </div>
+      </div>
+      <button type="button" id="theme-toggle-btn" title="تغییر تم روشن / تاریک" class="p-2 rounded-xl surface-box text-muted hover:opacity-85 transition">
+        <i id="theme-toggle-icon" data-lucide="sun" class="w-4 h-4" style="color:var(--warn-ink);"></i>
+      </button>
+    </div>
+
+    <nav class="flex-1 flex flex-col gap-1 overflow-y-auto no-scrollbar" id="desktop-nav">
+      <button type="button" data-view="daily" class="nav-btn active flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="sun" class="w-4 h-4"></i><span>امروز</span>
+      </button>
+      <button type="button" data-view="weekly" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="calendar-days" class="w-4 h-4"></i><span>این هفته</span>
+      </button>
+      <button type="button" data-view="monthly" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="calendar-range" class="w-4 h-4"></i><span>این ماه</span>
+      </button>
+      <button type="button" data-view="seasonal" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="leaf" class="w-4 h-4"></i><span>این فصل</span>
+      </button>
+      <button type="button" data-view="yearly" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="grid-3x3" class="w-4 h-4"></i><span>نمای سالانه</span>
+      </button>
+
+      <div class="my-1.5 border-t" style="border-color:var(--border);"></div>
+      <button type="button" data-view="projects" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="graduation-cap" class="w-4 h-4"></i><span>پروژه‌ها، اهداف و تگ‌ها</span>
+      </button>
+
+      <div class="my-1.5 border-t" style="border-color:var(--border);"></div>
+      <button type="button" data-view="shopping" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="shopping-bag" class="w-4 h-4"></i><span>لیست خرید</span>
+      </button>
+      <button type="button" data-view="movies" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="clapperboard" class="w-4 h-4"></i><span>لیست فیلم و سریال</span>
+      </button>
+      <button type="button" data-view="books" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="book-open" class="w-4 h-4"></i><span>لیست کتاب</span>
+      </button>
+      <button type="button" data-view="leisure" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="ticket" class="w-4 h-4"></i><span>لیست تفریح</span>
+      </button>
+      <button type="button" data-view="habits" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="flame" class="w-4 h-4"></i><span>لیست هبیت‌ها</span>
+      </button>
+    </nav>
+
+    <!-- Pomodoro & Stopwatch Widget -->
+    <div class="mt-3 p-3 rounded-2xl surface-box">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex rounded-lg p-0.5 border text-[10px] font-bold" style="background:var(--card);border-color:var(--border);">
+          <button type="button" id="mode-pomo-btn" class="px-2 py-0.5 rounded-md text-white" style="background:var(--brand-solid);">پومودورو</button>
+          <button type="button" id="mode-timer-btn" class="px-2 py-0.5 rounded-md text-muted">تایمر</button>
+        </div>
+        <span id="pomo-display-side" class="font-extrabold text-sm tabular-nums" style="color:var(--brand-ink);">25:00</span>
+      </div>
+      <div id="pomo-duration-row" class="flex items-center justify-between gap-1.5 mb-1.5 text-[11px] text-muted">
+        <span>مدت (دقیقه):</span>
+        <input id="pomo-mins-input" type="number" min="1" max="180" value="25" class="w-14 px-1.5 py-0.5 rounded-lg border text-center font-bold text-xs">
+      </div>
+      <label class="flex items-center gap-1.5 text-[11px] font-semibold mb-1.5 cursor-pointer text-muted">
+        <input id="pomo-focus-only-chk" type="checkbox" class="rounded">
+        <span>فقط فوکوس</span>
+      </label>
+      <div id="pomo-task-name" class="text-[11px] text-muted truncate mb-2">تسکی انتخاب نشده</div>
+      <div class="flex items-center gap-1">
+        <button type="button" id="pomo-toggle-btn" class="flex-1 py-1.5 rounded-lg text-white text-[11px] font-semibold hover:opacity-90" style="background:var(--brand-solid);">شروع</button>
+        <button type="button" id="pomo-log-btn" class="px-2 py-1.5 rounded-lg text-[11px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">ثبت</button>
+        <button type="button" id="pomo-reset-btn" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold border text-muted" style="background:var(--card);border-color:var(--border);">ریست</button>
+      </div>
+    </div>
+
+    <button type="button" id="open-settings-btn" class="mt-2.5 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-semibold text-muted hover:opacity-85 transition" style="border-color:var(--border);">
+      <i data-lucide="settings" class="w-4 h-4"></i><span>حساب کاربری و بک‌آپ</span>
+    </button>
+  </aside>
+
+  <!-- Mobile Top Header -->
+  <header class="md:hidden sticky top-0 z-30 backdrop-blur border-b px-4 py-3 flex items-center justify-between" style="background:var(--card);border-color:var(--border);">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-xl flex items-center justify-center" style="background:var(--brand-bg);color:var(--brand-ink);">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+      </div>
+      <span class="font-extrabold text-sm">پلنر پاستلی</span>
+      <button type="button" id="theme-toggle-btn-mob" class="p-1.5 rounded-lg surface-box">
+        <i id="theme-toggle-icon-mob" data-lucide="sun" class="w-3.5 h-3.5" style="color:var(--warn-ink);"></i>
+      </button>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" id="mobile-pomo-pill" class="px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 tabular-nums" style="background:var(--brand-bg);color:var(--brand-ink);">
+        <i data-lucide="timer" class="w-3.5 h-3.5"></i><span id="pomo-display-mob">25:00</span>
+      </button>
+      <button type="button" id="open-settings-btn-mob" class="p-2 rounded-xl border text-muted" style="border-color:var(--border);">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 md:mr-64 p-4 md:p-8 pb-24 md:pb-12 max-w-6xl w-full mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div>
+        <h1 id="view-title" class="text-xl md:text-2xl font-extrabold">امروز</h1>
+        <p id="view-subtitle" class="text-xs md:text-sm text-muted mt-0.5"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="jump-today-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition" style="background:var(--brand-bg);color:var(--brand-ink);">
+          <i data-lucide="compass" class="w-3.5 h-3.5"></i><span>پرش به امروز</span>
+        </button>
+        <button type="button" id="open-login-btn" class="px-3.5 py-2 rounded-xl surface-box text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition">
+          <i data-lucide="user-check" class="w-3.5 h-3.5" style="color:var(--sky-ink);"></i><span id="login-btn-label">ورود یک‌باره</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="pinned-goals-bar" class="mb-5"></div>
+    <div id="app-view"></div>
+  </main>
+
+  <!-- Mobile Bottom Nav -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t px-2 py-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar" style="background:var(--card);border-color:var(--border);">
+    <button type="button" data-view="daily" class="nav-btn active flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="sun" class="w-4 h-4"></i><span>امروز</span></button>
+    <button type="button" data-view="weekly" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="calendar-days" class="w-4 h-4"></i><span>هفته</span></button>
+    <button type="button" data-view="monthly" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="calendar-range" class="w-4 h-4"></i><span>ماه</span></button>
+    <button type="button" data-view="seasonal" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="leaf" class="w-4 h-4"></i><span>فصل</span></button>
+    <button type="button" data-view="yearly" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="grid-3x3" class="w-4 h-4"></i><span>سال</span></button>
+    <button type="button" data-view="projects" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="graduation-cap" class="w-4 h-4"></i><span>پروژه</span></button>
+    <button type="button" data-view="shopping" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="shopping-bag" class="w-4 h-4"></i><span>خرید</span></button>
+    <button type="button" data-view="movies" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="clapperboard" class="w-4 h-4"></i><span>فیلم</span></button>
+    <button type="button" data-view="books" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="book-open" class="w-4 h-4"></i><span>کتاب</span></button>
+    <button type="button" data-view="leisure" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="ticket" class="w-4 h-4"></i><span>تفریح</span></button>
+    <button type="button" data-view="habits" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="flame" class="w-4 h-4"></i><span>هبیت</span></button>
+  </nav>
+
+  <!-- Modals -->
+  <div id="duration-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-sm w-full p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-extrabold text-base">ثبت مدت زمان</h2>
+        <button type="button" id="close-duration-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="dur-task-label" class="text-xs text-muted mb-4"></div>
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="p-3 rounded-2xl surface-box text-center">
+          <div class="text-[11px] font-bold text-muted mb-1.5">ساعت</div>
+          <div class="flex items-center justify-center gap-2">
+            <button type="button" id="dur-hr-minus" class="w-7 h-7 rounded-lg border font-bold" style="border-color:var(--border);">-</button>
+            <input id="dur-hr-input" type="number" min="0" max="24" value="0" class="w-12 text-center font-extrabold text-sm bg-transparent border-0">
+            <button type="button" id="dur-hr-plus" class="w-7 h-7 rounded-lg border font-bold" style="border-color:var(--border);">+</button>
+          </div>
+        </div>
+        <div class="p-3 rounded-2xl surface-box text-center">
+          <div class="text-[11px] font-bold text-muted mb-1.5">دقیقه</div>
+          <div class="flex items-center justify-center gap-2">
+            <button type="button" id="dur-min-minus" class="w-7 h-7 rounded-lg border font-bold" style="border-color:var(--border);">-</button>
+            <input id="dur-min-input" type="number" min="0" max="59" value="0" class="w-12 text-center font-extrabold text-sm bg-transparent border-0">
+            <button type="button" id="dur-min-plus" class="w-7 h-7 rounded-lg border font-bold" style="border-color:var(--border);">+</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" id="save-duration-btn" class="w-full py-2.5 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">ذخیره زمان</button>
+    </div>
+  </div>
+
+  <div id="focus-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-sm w-full p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="timer" class="w-5 h-5" style="color:var(--brand-ink);"></i> تنظیم و شروع تمرکز</h2>
+        <button type="button" id="close-focus-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="focus-modal-task-label" class="text-xs font-bold mb-3" style="color:var(--sky-ink);"></div>
+      <div class="flex gap-2 mb-3">
+        <button type="button" id="fm-mode-pomo" class="flex-1 py-2 rounded-xl text-xs font-bold text-white" style="background:var(--brand-solid);">پومودورو</button>
+        <button type="button" id="fm-mode-timer" class="flex-1 py-2 rounded-xl text-xs font-bold surface-box">تایمر</button>
+      </div>
+      <div id="fm-mins-wrap" class="mb-4">
+        <label class="block text-xs font-semibold mb-1">مدت پومودورو (دقیقه):</label>
+        <input id="fm-mins-input" type="number" min="1" max="180" value="25" class="w-full px-3 py-2 rounded-xl border text-sm font-bold text-center">
+      </div>
+      <button type="button" id="fm-start-btn" class="w-full py-2.5 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">شروع زمان‌سنج</button>
+    </div>
+  </div>
+
+  <div id="edit-task-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-md w-full p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-extrabold text-base">ویرایش کار</h2>
+        <button type="button" id="close-edit-task-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold mb-1">عنوان کار</label>
+          <input id="et-title" type="text" class="w-full px-3 py-2 rounded-xl border">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold mb-1">تگ نوع</label>
+            <select id="et-type" class="w-full px-2.5 py-2 rounded-xl border"></select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">اهمیت</label>
+            <select id="et-prio" class="w-full px-2.5 py-2 rounded-xl border">
+              <option value="بالا">بالا</option>
+              <option value="متوسط">متوسط</option>
+              <option value="کم">کم</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">ددلاین:</label>
+          <div id="et-deadline-picker"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold mb-1">وضعیت</label>
+            <select id="et-status" class="w-full px-2.5 py-2 rounded-xl border">
+              <option value="pending">در انتظار</option>
+              <option value="done">انجام‌شده</option>
+              <option value="postponed">تعویق</option>
+              <option value="canceled">کنسل</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">مدت زمان (دقیقه)</label>
+            <input id="et-mins" type="number" min="0" class="w-full px-2.5 py-2 rounded-xl border">
+          </div>
+        </div>
+        <button type="button" id="save-edit-task-btn" class="w-full py-2.5 rounded-xl text-white font-bold" style="background:var(--brand-solid);">ذخیره تغییرات</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dates-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-sm w-full p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-extrabold text-base">ویرایش تاریخ شروع و پایان</h2>
+        <button type="button" id="close-dates-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="dm-item-title" class="text-xs font-bold mb-3" style="color:var(--brand-ink);"></div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold mb-1">تاریخ شروع:</label>
+          <div id="dm-start-picker"></div>
+        </div>
+        <div>
+          <label class="flex items-center gap-1.5 font-bold mb-1 cursor-pointer">
+            <input id="dm-has-end" type="checkbox" class="rounded">
+            <span>تاریخ پایان:</span>
+          </label>
+          <div id="dm-end-picker"></div>
+        </div>
+        <button type="button" id="save-dates-btn" class="w-full py-2.5 rounded-xl text-white font-bold" style="background:var(--brand-solid);">ذخیره تاریخ‌ها</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="login-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-extrabold text-lg flex items-center gap-2"><i data-lucide="lock" class="w-5 h-5" style="color:var(--sky-ink);"></i> ورود یک‌باره به حساب</h2>
+        <button type="button" id="close-login-modal" class="p-1.5 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">ایمیل شما</label>
+          <input id="login-email-input" type="email" placeholder="example@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">رمز عبور (برای همگام‌سازی ابری)</label>
+          <input id="login-pass-input" type="password" placeholder="حداقل ۶ کاراکتر" class="w-full px-3.5 py-2.5 rounded-xl border text-sm">
+        </div>
+        <label class="flex items-center gap-2 text-xs cursor-pointer">
+          <input id="login-remember-chk" type="checkbox" checked class="rounded">
+          <span>مرا به خاطر بسپار</span>
+        </label>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="save-login-btn" class="flex-1 py-2.5 rounded-xl text-white text-sm font-bold" style="background:var(--brand-solid);">ثبت و ورود</button>
+          <button type="button" id="logout-btn" class="px-4 py-2.5 rounded-xl text-sm font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">خروج</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-extrabold text-lg flex items-center gap-2"><i data-lucide="database" class="w-5 h-5" style="color:var(--brand-ink);"></i> تنظیمات دیتابیس و پشتیبان‌گیری</h2>
+        <button type="button" id="close-settings-modal" class="p-1.5 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-4">
+        <div class="p-4 rounded-2xl surface-box">
+          <div class="font-bold text-sm mb-2">پشتیبان‌گیری سریع</div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="export-json-btn" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5" style="background:var(--brand-solid);"><i data-lucide="download" class="w-3.5 h-3.5"></i> دانلود بک‌آپ</button>
+            <label class="px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer" style="background:var(--card);border-color:var(--border);">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> بازیابی فایل
+              <input id="import-json-input" type="file" accept=".json" class="hidden">
+            </label>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl surface-box">
+          <div class="font-bold text-sm mb-2">اتصال به Supabase</div>
+          <div class="space-y-2.5">
+            <input id="sb-url-input" type="url" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 rounded-xl border text-xs" dir="ltr">
+            <input id="sb-key-input" type="text" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 rounded-xl border text-xs" dir="ltr">
+            <button type="button" id="save-sb-btn" class="w-full py-2 rounded-xl text-xs font-bold text-white" style="background:var(--brand-solid);">ذخیره تنظیمات اتصال</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="photo-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="relative max-w-2xl w-full">
+      <button type="button" id="close-photo-modal" class="absolute -top-10 left-0 text-white p-2 rounded-full bg-black/50"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <img id="photo-modal-img" src="" alt="پیش‌نمایش عکس" class="w-full max-h-[80vh] object-contain rounded-2xl">
+    </div>
+  </div>
+
+<script>
+/* ================= 0. THEME & CHART FONT ================= */
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const iconName = theme === 'dark' ? 'sun' : 'moon';
+  const i1 = document.getElementById('theme-toggle-icon');
+  const i2 = document.getElementById('theme-toggle-icon-mob');
+  if (i1) i1.setAttribute('data-lucide', iconName);
+  if (i2) i2.setAttribute('data-lucide', iconName);
+  applyChartFont();
+}
+
+function applyChartFont() {
+  if (window.Chart) {
+    const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+    Chart.defaults.font.family = "'Vazirmatn', system-ui, sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = isDark ? '#D0D4DC' : '#1F2329';
+    Chart.defaults.borderColor = isDark ? '#2E333D' : '#E2E5EC';
+  }
+}
+
+/* ================= 1. JALALI CALENDAR ENGINE ================= */
+function div(a, b) { return ~~(a / b); }
+function toJalaali(gy, gm, gd) {
+  const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  let gy2 = (gm > 2) ? (gy + 1) : gy;
+  let days = 355666 + (365 * gy) + div(gy2 + 3, 4) - div(gy2 + 99, 100) + div(gy2 + 399, 400) + gd + g_d_m[gm - 1];
+  let jy = -1595 + (33 * div(days, 12053));
+  days %= 12053; jy += 4 * div(days, 1461); days %= 1461;
+  if (days > 365) { jy += div(days - 1, 365); days = (days - 1) % 365; }
+  let jm = (days < 186) ? 1 + div(days, 31) : 7 + div(days - 186, 30);
+  let jd = 1 + ((days < 186) ? (days % 31) : ((days - 186) % 30));
+  return { jy, jm, jd };
+}
+function toGregorian(jy, jm, jd) {
+  jy += 1595;
+  let days = -355668 + (365 * jy) + (div(jy, 33) * 8) + div((jy % 33) + 3, 4) + jd + ((jm < 7) ? (jm - 1) * 31 : ((jm - 7) * 30) + 186);
+  let gy = 400 * div(days, 146097); days %= 146097;
+  if (days > 36524) { gy += 100 * div(--days, 36524); days %= 36524; if (days >= 365) days++; }
+  gy += 4 * div(days, 1461); days %= 1461;
+  if (days > 365) { gy += div(days - 1, 365); days = (days - 1) % 365; }
+  let gd = days + 1;
+  const sal_a = [0, 31, ((gy % 4 === 0 && gy % 100 !== 0) || (gy % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let gm = 0;
+  for (gm = 0; gm < 13 && gd > sal_a[gm]; gm++) gd -= sal_a[gm];
+  return { gy, gm, gd };
+}
+function isLeapJalaali(jy) { return (((((jy - 474) % 2820) + 2820) % 2820) + 474 + 38) * 682 % 2816 < 682; }
+function jalaaliMonthLength(jy, jm) { if (jm <= 6) return 31; if (jm <= 11) return 30; return isLeapJalaali(jy) ? 30 : 29; }
+const J_MONTHS = ['', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+const J_WEEKDAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
+const J_SEASONS = ['بهار', 'تابستان', 'پاییز', 'زمستان'];
+
+function dateToISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function isoToDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDaysISO(iso, delta) { const d = isoToDate(iso); d.setDate(d.getDate() + delta); return dateToISO(d); }
+function diffDaysISO(isoA, isoB) { return Math.round((isoToDate(isoB) - isoToDate(isoA)) / 86400000); }
+function isoToJalali(iso) {
+  const d = isoToDate(iso);
+  const j = toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  const wd = (d.getDay() + 1) % 7;
+  return { ...j, wd, wdName: J_WEEKDAYS[wd], mName: J_MONTHS[j.jm] };
+}
+function jalaliToISO(jy, jm, jd) {
+  const maxD = jalaaliMonthLength(jy, jm);
+  const g = toGregorian(jy, jm, Math.min(jd, maxD));
+  return `${g.gy}-${String(g.gm).padStart(2, '0')}-${String(g.gd).padStart(2, '0')}`;
+}
+function toPersianDigits(val) { return String(val).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]); }
+function formatJalaliFull(iso) { const j = isoToJalali(iso); return `${j.wdName} ${toPersianDigits(j.jd)} ${j.mName} ${toPersianDigits(j.jy)}`; }
+function formatJalaliShort(iso) { const j = isoToJalali(iso); return `${toPersianDigits(j.jd)} ${j.mName}`; }
+
+function renderJalaliPickerHTML(prefix, isoValue) {
+  const j = isoToJalali(isoValue || TODAY_ISO);
+  const years = [j.jy - 1, j.jy, j.jy + 1];
+  return `
+    <div class="inline-flex items-center gap-1" data-jpicker="${prefix}">
+      <select id="${prefix}-jd" class="px-1.5 py-1.5 rounded-xl border text-xs">
+        ${Array.from({ length: 31 }, (_, i) => i + 1).map(d => `<option value="${d}" ${d === j.jd ? 'selected' : ''}>${toPersianDigits(d)}</option>`).join('')}
+      </select>
+      <select id="${prefix}-jm" class="px-1.5 py-1.5 rounded-xl border text-xs">
+        ${J_MONTHS.slice(1).map((m, idx) => `<option value="${idx + 1}" ${(idx + 1) === j.jm ? 'selected' : ''}>${m}</option>`).join('')}
+      </select>
+      <select id="${prefix}-jy" class="px-1.5 py-1.5 rounded-xl border text-xs">
+        ${years.map(y => `<option value="${y}" ${y === j.jy ? 'selected' : ''}>${toPersianDigits(y)}</option>`).join('')}
+      </select>
+    </div>
+  `;
+}
+function readJalaliPickerISO(prefix) {
+  const jd = Number(document.getElementById(`${prefix}-jd`).value);
+  const jm = Number(document.getElementById(`${prefix}-jm`).value);
+  const jy = Number(document.getElementById(`${prefix}-jy`).value);
+  return jalaliToISO(jy, jm, jd);
+}
+
+/* ================= 2. CONSTANTS & INITIAL STATE ================= */
+const HABIT_ICONS = ['book-open', 'droplets', 'footprints', 'languages', 'dumbbell', 'moon', 'coffee', 'music', 'code', 'heart'];
+const TAG_CATEGORIES = {
+  task: 'تودو و امتحانات',
+  project: 'پروژه‌های دانشگاهی',
+  shopping: 'لیست خرید',
+  media: 'ژانر فیلم، سریال و کتاب',
+  leisure: 'لیست تفریح'
+};
+const WEATHER_COLORS = { sun: '#F9C265', cloud: '#8E9EAD', rain: '#6FB4D8', snow: '#B9DFF2', none: '#343842' };
+const WEATHER_LABELS = { sun: '☀️ آفتابی', cloud: '☁️ ابری', rain: '🌧️ بارانی', snow: '❄️ برفی', none: '▫️ ثبت‌نشده' };
+const MOOD_LIST = [
+  { id: 'great', icon: 'laugh', emoji: '😄', label: 'عالی', color: '#5ED399' },
+  { id: 'good', icon: 'smile', emoji: '🙂', label: 'خوب', color: '#7AC4F0' },
+  { id: 'okay', icon: 'meh', emoji: '😐', label: 'معمولی', color: '#F9C265' },
+  { id: 'tired', icon: 'frown', emoji: '😴', label: 'خسته', color: '#E89B74' },
+  { id: 'low', icon: 'battery-low', emoji: '🪫', label: 'کسل', color: '#E57399' }
+];
+
+const TODAY_ISO = dateToISO(new Date());
+const STORAGE_KEY = 'pastel_planner_v7_state';
+
+function buildInitialState() {
+  const tomorrow = addDaysISO(TODAY_ISO, 1);
+  const in3Days = addDaysISO(TODAY_ISO, 3);
+  const in6Days = addDaysISO(TODAY_ISO, 6);
+  const yesterday = addDaysISO(TODAY_ISO, -1);
+  const twoDaysAgo = addDaysISO(TODAY_ISO, -2);
+
+  return {
+    theme: 'dark',
+    user: { email: '', loggedIn: false },
+    supabase: { url: '', key: '' },
+    activeView: 'daily',
+    selectedDate: TODAY_ISO,
+    selectedSeason: Math.floor((isoToJalali(TODAY_ISO).jm - 1) / 3),
+    selectedYear: isoToJalali(TODAY_ISO).jy,
+    focusOnlyMinutes: 0,
+    dailySelectedGenres: [],
+    tags: [
+      { id: 'tg1', name: 'امتحان', category: 'task', color: '#E5485D' },
+      { id: 'tg2', name: 'پروژه', category: 'task', color: '#7AC4F0' },
+      { id: 'tg3', name: 'تمرین', category: 'task', color: '#A5B8FF' },
+      { id: 'tg4', name: 'دانشگاه', category: 'task', color: '#F9C265' },
+      { id: 'tg5', name: 'شخصی', category: 'task', color: '#C4B5FD' },
+      { id: 'tg6', name: 'مهندسی نرم‌افزار', category: 'project', color: '#7AC4F0' },
+      { id: 'tg7', name: 'هوش مصنوعی', category: 'project', color: '#A5B8FF' },
+      { id: 'tg8', name: 'لوازم‌التحریر', category: 'shopping', color: '#F9C265' },
+      { id: 'tg9', name: 'خوراکی', category: 'shopping', color: '#5ED399' },
+      { id: 'tg10', name: 'درام', category: 'media', color: '#A5B8FF' },
+      { id: 'tg11', name: 'علمی‌تخیلی', category: 'media', color: '#7AC4F0' },
+      { id: 'tg12', name: 'کمدی', category: 'media', color: '#F9C265' },
+      { id: 'tg13', name: 'توسعه فردی', category: 'media', color: '#5ED399' },
+      { id: 'tg14', name: 'رمان', category: 'media', color: '#F4A6C1' },
+      { id: 'tg15', name: 'کافه و بیرون', category: 'leisure', color: '#7AC4F0' }
+    ],
+    projects: [
+      {
+        id: 'p1', title: 'پروژه درس مهندسی نرم‌افزار', tag: 'مهندسی نرم‌افزار', deadline: in6Days,
+        sections: [
+          { id: 's1', name: 'تحلیل نیازمندی‌ها', done: true, date: yesterday, deadline: yesterday, durationMinutes: 60 },
+          { id: 's2', name: 'طراحی دیتابیس', done: true, date: TODAY_ISO, deadline: TODAY_ISO, durationMinutes: 90 },
+          { id: 's3', name: 'پیاده‌سازی نسخه اولیه', done: false, date: TODAY_ISO, deadline: tomorrow, durationMinutes: 45 }
+        ]
+      },
+      {
+        id: 'p2', title: 'سمینار هوش مصنوعی', tag: 'هوش مصنوعی', deadline: in6Days,
+        sections: [
+          { id: 's4', name: 'جمع‌آوری مقالات', done: true, date: twoDaysAgo, deadline: yesterday, durationMinutes: 50 },
+          { id: 's5', name: 'آماده‌سازی اسلایدها', done: false, date: TODAY_ISO, deadline: in3Days, durationMinutes: 20 }
+        ]
+      },
+      {
+        id: 'p3', title: 'آزمایشگاه پایگاه داده', tag: 'مهندسی نرم‌افزار', deadline: TODAY_ISO,
+        sections: [
+          { id: 's6', name: 'کوئری‌های تمرینی', done: true, date: twoDaysAgo, deadline: yesterday, durationMinutes: 40 },
+          { id: 's7', name: 'گزارش نهایی', done: true, date: yesterday, deadline: yesterday, durationMinutes: 35 }
+        ]
+      }
+    ],
+    tasks: [
+      { id: 't2', title: 'حل تمرین فصل ۳ آمار', date: TODAY_ISO, deadline: in3Days, type: 'تمرین', priority: 'متوسط', status: 'done', durationMinutes: 30, projectId: '', isExam: false },
+      { id: 't3', title: 'ارسال فرم انتخاب واحد تکمیلی', date: yesterday, deadline: yesterday, type: 'دانشگاه', priority: 'بالا', status: 'pending', durationMinutes: 0, projectId: '', isExam: false },
+      { id: 't4', title: 'آپلود تمرین شبکه در سامانه', date: yesterday, deadline: yesterday, type: 'تمرین', priority: 'بالا', status: 'done', durationMinutes: 50, projectId: '', isExam: false },
+      { id: 't5', title: 'امتحان میان‌ترم هوش مصنوعی', date: in6Days, deadline: in6Days, type: 'امتحان', priority: 'بالا', status: 'pending', durationMinutes: 0, projectId: 'p2', isExam: true }
+    ],
+    goals: [
+      { id: 'g1', text: 'تموم کردن بخش طراحی دیتابیس بدون حواس‌پرتی', horizon: 'daily', color: '#7AC4F0', done: false },
+      { id: 'g2', text: 'حفظ روتین مطالعه ۵ روز در هفته', horizon: 'weekly', color: '#A5B8FF', done: false },
+      { id: 'g3', text: 'آمادگی کامل برای تمام میان‌ترم‌های آذرماه', horizon: 'monthly', color: '#F9C265', done: false },
+      { id: 'g4', text: 'راه‌اندازی سیستم برنامه‌ریزی شخصی آنلاین', horizon: 'yearly', color: '#5ED399', done: false }
+    ],
+    habits: [
+      { id: 'h1', name: 'مطالعه زبان', icon: 'languages', type: 'timed', paused: false },
+      { id: 'h2', name: 'نوشیدن آب', icon: 'droplets', type: 'count', paused: false },
+      { id: 'h3', name: 'ورزش / پیاده‌روی', icon: 'footprints', type: 'timed', paused: false },
+      { id: 'h4', name: 'مرتب کردن میز', icon: 'sparkles', type: 'simple', paused: false }
+    ],
+    habitLogs: {
+      [TODAY_ISO]: { h1: { done: true, val: 25 }, h2: { done: true, val: 6 }, h3: { done: false, val: 0 }, h4: { done: true, val: 1 } },
+      [yesterday]: { h1: { done: true, val: 30 }, h2: { done: true, val: 8 }, h3: { done: true, val: 40 }, h4: { done: false, val: 0 } },
+      [twoDaysAgo]: { h1: { done: false, val: 0 }, h2: { done: true, val: 7 }, h3: { done: true, val: 30 }, h4: { done: true, val: 1 } }
+    },
+    dailyMeta: {
+      [TODAY_ISO]: { temp: 14, weather: 'sun', mood: 'good', journal: 'امروز روی ساختار پلنر و تمرین آمار کار کردم.', photos: [] },
+      [yesterday]: { temp: 11, weather: 'cloud', mood: 'great', journal: '', photos: [] },
+      [twoDaysAgo]: { temp: 9, weather: 'rain', mood: 'okay', journal: '', photos: [] }
+    },
+    expenses: [
+      { id: 'e1', date: twoDaysAgo, title: 'بلیت مترو و ناهار', amount: 180000, category: 'خوراک' },
+      { id: 'e2', date: yesterday, title: 'خرید خودکار رنگی', amount: 95000, category: 'جزوه' },
+      { id: 'e3', date: TODAY_ISO, title: 'قهوه و میان‌وعده دانشگاه', amount: 120000, category: 'خوراک' },
+      { id: 'e4', date: TODAY_ISO, title: 'پرینت جزوه', amount: 65000, category: 'جزوه' }
+    ],
+    media: [
+      { id: 'm1', title: 'Severance', type: 'سریال', season: 1, episode: 4, genres: ['علمی‌تخیلی', 'درام'], watched: false, startDate: twoDaysAgo, endDate: '' },
+      { id: 'm2', title: 'Past Lives', type: 'فیلم', season: 1, episode: 1, genres: ['درام'], watched: true, startDate: yesterday, endDate: yesterday },
+      { id: 'm3', title: 'The Holdovers', type: 'فیلم', season: 1, episode: 1, genres: ['کمدی', 'درام'], watched: true, startDate: twoDaysAgo, endDate: twoDaysAgo }
+    ],
+    shoppingList: [
+      { id: 'sh1', title: 'دفترچه نقطه‌دار', tag: 'لوازم‌التحریر', date: yesterday, done: false },
+      { id: 'sh2', title: 'ماگ سرامیکی', tag: 'لوازم‌التحریر', date: '', done: true }
+    ],
+    booksList: [
+      { id: 'bk1', title: 'عادت‌های اتمی', author: 'جیمز کلیر', tag: 'توسعه فردی', status: 'در حال مطالعه', page: 142, total: 320, startDate: twoDaysAgo, endDate: '' },
+      { id: 'bk2', title: 'شازده کوچولو', author: 'آنتوان دو سنت‌اگزوپری', tag: 'رمان', status: 'خوانده شده', page: 110, total: 110, startDate: twoDaysAgo, endDate: yesterday }
+    ],
+    leisureList: [
+      { id: 'ls1', title: 'کافه‌گردی با دوستان بعد از امتحان', tag: 'کافه و بیرون', status: 'pending', done: false, date: TODAY_ISO },
+      { id: 'ls2', title: 'پیاده‌روی عصرگاهی پارک', tag: 'کافه و بیرون', status: 'done', done: true, date: yesterday }
+    ]
+  };
+}
+
+let state = buildInitialState();
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    if (parsed && parsed.tasks) state = { ...buildInitialState(), ...parsed };
+  }
+} catch (e) {}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+/* ================= 3. HELPERS & TOAST ================= */
+function showToast(msg) {
+  const box = document.getElementById('toast-box');
+  const el = document.createElement('div');
+  el.className = 'px-4 py-2 rounded-full text-white text-xs font-semibold shadow-lg transition-opacity duration-300';
+  el.style.background = 'var(--brand-solid)';
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2600);
+}
+function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
+function getDailyMeta(iso) {
+  if (!state.dailyMeta[iso]) state.dailyMeta[iso] = { temp: 18, weather: 'sun', mood: 'good', journal: '', photos: [] };
+  return state.dailyMeta[iso];
+}
+function getTagsByCat(cat) { return state.tags.filter(t => t.category === cat); }
+function getTagColor(name, cat) {
+  const found = state.tags.find(t => t.name === name && (!cat || t.category === cat));
+  return (found && found.color) || '#7AC4F0';
+}
+function getDeadlineBadge(deadlineISO, refISO) {
+  if (!deadlineISO) return '';
+  const diff = diffDaysISO(refISO || TODAY_ISO, deadlineISO);
+  if (diff === 0) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-border);">ددلاین امروز</span>`;
+  if (diff > 0 && diff <= 2) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-border);">نزدیک ددلاین (${toPersianDigits(diff)} روز)</span>`;
+  if (diff > 2) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">${toPersianDigits(diff)} روز مانده</span>`;
+  return `<span class="px-2 py-0.5 rounded-full bg-[#E5485D] text-white text-[10px] font-bold">${toPersianDigits(Math.abs(diff))} روز گذشته!</span>`;
+}
+function getHabitEntry(iso, hid) {
+  const raw = state.habitLogs[iso] && state.habitLogs[iso][hid];
+  if (raw && typeof raw === 'object') return { done: !!raw.done, val: Number(raw.val || raw.mins || 0) };
+  return { done: false, val: 0 };
+}
+function isProjectComplete(p) { return p.sections.length > 0 && p.sections.every(s => s.done); }
+function getProjectTotalMins(p) { return p.sections.reduce((a, s) => a + Number(s.durationMinutes || 0), 0); }
+function formatDuration(mins) {
+  const m = Number(mins || 0);
+  if (m < 60) return `${toPersianDigits(m)} د`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem > 0 ? `${toPersianDigits(h)}س ${toPersianDigits(rem)}د` : `${toPersianDigits(h)} ساعت`;
+}
+function getPriorityStyle(prio) {
+  if (prio === 'بالا') return 'background:var(--danger-bg);color:var(--danger-ink);';
+  if (prio === 'متوسط') return 'background:var(--warn-bg);color:var(--warn-ink);';
+  return 'background:var(--surface);color:var(--muted);';
+}
+/* 3-Tier Visual Hierarchy for Task Cards */
+function getTaskCardStyle(t, refISO) {
+  if (t.status === 'done') return 'background:var(--surface);border-color:var(--border);opacity:0.7;';
+  if (t.status === 'canceled') return 'background:var(--surface);border-color:var(--border);opacity:0.5;';
+  const diff = t.deadline ? diffDaysISO(refISO, t.deadline) : 99;
+  const isOverdueOrExam = (t.deadline && diff < 0) || t.isExam || t.type === 'امتحان';
+  if (isOverdueOrExam) return 'background:var(--danger-bg);border-color:var(--danger-border);border-right:4px solid var(--danger-border);';
+  if (t.deadline && diff >= 0 && diff <= 2) return 'background:var(--warn-bg);border-color:var(--warn-border);border-right:4px solid var(--warn-border);';
+  return 'background:var(--card);border-color:var(--border);';
+}
+
+/* ================= 4. POMODORO + STOPWATCH ================= */
+let pomo = {
+  mode: 'pomo', configuredMins: 25, seconds: 25 * 60, elapsedSeconds: 0,
+  running: false, taskId: '', projId: '', secId: '', taskTitle: '', focusOnly: false, intervalId: null
+};
+
+function updatePomoUI() {
+  const m = String(Math.floor(pomo.seconds / 60)).padStart(2, '0');
+  const s = String(pomo.seconds % 60).padStart(2, '0');
+  const str = `${m}:${s}`;
+  document.getElementById('pomo-display-side').textContent = str;
+  document.getElementById('pomo-display-mob').textContent = str;
+  document.getElementById('pomo-task-name').textContent = pomo.focusOnly ? `فقط فوکوس (${toPersianDigits(state.focusOnlyMinutes || 0)} د)` : (pomo.taskTitle || 'تسکی انتخاب نشده');
+  document.getElementById('pomo-toggle-btn').textContent = pomo.running ? 'توقف' : 'شروع';
+  document.getElementById('pomo-focus-only-chk').checked = pomo.focusOnly;
+
+  const modePomoBtn = document.getElementById('mode-pomo-btn');
+  const modeTimerBtn = document.getElementById('mode-timer-btn');
+  const durRow = document.getElementById('pomo-duration-row');
+  if (pomo.mode === 'pomo') {
+    modePomoBtn.style.background = 'var(--brand-solid)'; modePomoBtn.style.color = '#FFFFFF';
+    modeTimerBtn.style.background = 'transparent'; modeTimerBtn.style.color = 'var(--muted)';
+    durRow.classList.remove('hidden');
+  } else {
+    modeTimerBtn.style.background = 'var(--brand-solid)'; modeTimerBtn.style.color = '#FFFFFF';
+    modePomoBtn.style.background = 'transparent'; modePomoBtn.style.color = 'var(--muted)';
+    durRow.classList.add('hidden');
+  }
+}
+
+function togglePomo() {
+  if (!pomo.running && !pomo.taskId && !pomo.secId && !pomo.focusOnly) {
+    showToast('ابتدا یک تسک انتخاب کنید یا گزینه «فقط فوکوس» را تیک بزنید!');
+    return;
+  }
+  if (pomo.running) { clearInterval(pomo.intervalId); pomo.running = false; }
+  else {
+    if (pomo.intervalId) clearInterval(pomo.intervalId);
+    pomo.running = true;
+    pomo.intervalId = setInterval(() => {
+      if (pomo.mode === 'pomo') {
+        if (pomo.seconds > 0) { pomo.seconds--; pomo.elapsedSeconds++; updatePomoUI(); }
+        else { clearInterval(pomo.intervalId); pomo.running = false; logPomoTimeToTask(true); updatePomoUI(); showToast('پومودورو تمام شد و زمان ثبت گردید!'); }
+      } else { pomo.seconds++; pomo.elapsedSeconds++; updatePomoUI(); }
+    }, 1000);
+  }
+  updatePomoUI();
+}
+function resetPomo() {
+  if (pomo.intervalId) clearInterval(pomo.intervalId);
+  pomo.running = false; pomo.elapsedSeconds = 0;
+  pomo.seconds = pomo.mode === 'pomo' ? pomo.configuredMins * 60 : 0;
+  updatePomoUI();
+}
+function logPomoTimeToTask(silentIfEmpty = false) {
+  const mins = Math.max(1, Math.round(pomo.elapsedSeconds / 60));
+  if (pomo.elapsedSeconds < 5) { if (!silentIfEmpty) showToast('زمانی برای ثبت وجود ندارد'); return; }
+  if (pomo.focusOnly) {
+    state.focusOnlyMinutes = Number(state.focusOnlyMinutes || 0) + mins;
+    pomo.elapsedSeconds = 0; saveState(); updatePomoUI();
+    showToast(`${toPersianDigits(mins)} دقیقه زمان فوکوس ثبت شد`); return;
+  }
+  if (pomo.secId && pomo.projId) {
+    const p = state.projects.find(x => x.id === pomo.projId);
+    const s = p && p.sections.find(x => x.id === pomo.secId);
+    if (s) { s.durationMinutes = Number(s.durationMinutes || 0) + mins; pomo.elapsedSeconds = 0; renderApp(); showToast(`${toPersianDigits(mins)} دقیقه ثبت شد`); return; }
+  }
+  if (pomo.taskId) {
+    const t = state.tasks.find(x => x.id === pomo.taskId);
+    if (t) { t.durationMinutes = Number(t.durationMinutes || 0) + mins; pomo.elapsedSeconds = 0; renderApp(); showToast(`${toPersianDigits(mins)} دقیقه ثبت شد`); }
+  }
+}
+
+let pendingFocus = { taskId: '', projId: '', secId: '', title: '' };
+function openFocusModal(taskId, projId, secId, title) {
+  pendingFocus = { taskId, projId, secId, title };
+  document.getElementById('focus-modal-task-label').textContent = `تسک انتخاب‌شده: ${title}`;
+  document.getElementById('fm-mins-input').value = pomo.configuredMins;
+  syncFocusModalModeUI();
+  document.getElementById('focus-modal').classList.remove('hidden');
+}
+function syncFocusModalModeUI() {
+  const pBtn = document.getElementById('fm-mode-pomo');
+  const tBtn = document.getElementById('fm-mode-timer');
+  const wrap = document.getElementById('fm-mins-wrap');
+  if (pomo.mode === 'pomo') {
+    pBtn.style.background = 'var(--brand-solid)'; pBtn.style.color = '#FFFFFF';
+    tBtn.style.background = 'var(--surface)'; tBtn.style.color = 'var(--ink)';
+    wrap.classList.remove('hidden');
+  } else {
+    tBtn.style.background = 'var(--brand-solid)'; tBtn.style.color = '#FFFFFF';
+    pBtn.style.background = 'var(--surface)'; pBtn.style.color = 'var(--ink)';
+    wrap.classList.add('hidden');
+  }
+}
+
+/* ================= 5. PINNED GOALS ================= */
+function renderPinnedGoals(horizon) {
+  const bar = document.getElementById('pinned-goals-bar');
+  const map = { daily: 'daily', weekly: 'weekly', monthly: 'monthly', seasonal: 'monthly', yearly: 'yearly' };
+  const target = map[horizon];
+  if (!target) { bar.innerHTML = ''; return; }
+  const labels = { daily: 'اهداف روزانه', weekly: 'اهداف هفتگی', monthly: 'اهداف ماهانه', yearly: 'اهداف سالانه' };
+  const activeGoals = state.goals.filter(g => g.horizon === target && !g.done);
+  if (activeGoals.length === 0) { bar.innerHTML = ''; return; }
+
+  bar.innerHTML = `
+    <div class="pastel-card p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 text-xs font-extrabold">
+        <i data-lucide="pin" class="w-4 h-4" style="color:var(--brand-ink);"></i>
+        <span>${labels[target]} سنجاق‌شده:</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        ${activeGoals.map(g => `
+          <button type="button" data-action="toggle-goal" data-id="${g.id}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full surface-box text-xs font-semibold hover:opacity-85 transition">
+            <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${g.color || '#7AC4F0'}"></span>
+            <span>${g.text}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/* ================= 6. SHARED PERIOD ANALYTICS ================= */
+function renderPeriodAnalyticsHTML(days, chartPrefix) {
+  const periodMedia = state.media.filter(m => m.type === 'فیلم' && m.watched && (!m.endDate || days.includes(m.endDate)));
+  const periodBooks = state.booksList.filter(b => b.status === 'خوانده شده' && (!b.endDate || days.includes(b.endDate)));
+  const periodShop = state.shoppingList.filter(s => s.done && (!s.date || days.includes(s.date)));
+  const periodLeisure = state.leisureList.filter(l => (l.done || l.status === 'done') && (!l.date || days.includes(l.date)));
+
+  return `
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5">
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3 flex items-center gap-2"><i data-lucide="smile" class="w-4 h-4" style="color:var(--brand-ink);"></i> درصد مودهای ثبت‌شده</h2>
+        <div class="relative h-56"><canvas id="${chartPrefix}-mood-chart"></canvas></div>
+        <div class="flex flex-wrap justify-center gap-3 mt-3 text-[11px] text-muted">
+          ${MOOD_LIST.map(m => `<span class="flex items-center gap-1 font-semibold"><i data-lucide="${m.icon}" class="w-3.5 h-3.5" style="color:${m.color}"></i>${m.label}</span>`).join('')}
+        </div>
+      </section>
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3 flex items-center gap-2"><i data-lucide="cloud-sun" class="w-4 h-4" style="color:var(--sky-ink);"></i> هواشناسی روزانه</h2>
+        <div class="relative h-56"><canvas id="${chartPrefix}-weather-chart"></canvas></div>
+        <div class="flex flex-wrap justify-center gap-3 mt-3 text-[11px] text-muted">
+          <span class="flex items-center gap-1 font-semibold"><i data-lucide="sun" class="w-3.5 h-3.5 text-[#F9C265]"></i>آفتابی</span>
+          <span class="flex items-center gap-1 font-semibold"><i data-lucide="cloud" class="w-3.5 h-3.5 text-[#8E9EAD]"></i>ابری</span>
+          <span class="flex items-center gap-1 font-semibold"><i data-lucide="cloud-rain" class="w-3.5 h-3.5 text-[#6FB4D8]"></i>بارانی</span>
+          <span class="flex items-center gap-1 font-semibold"><i data-lucide="snowflake" class="w-3.5 h-3.5 text-[#B9DFF2]"></i>برفی</span>
+        </div>
+      </section>
+    </div>
+
+    <section class="pastel-card p-4 mt-5">
+      <h2 class="font-extrabold text-sm mb-3 flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4" style="color:var(--ok-ink);"></i> خلاصه موارد انجام‌شده</h2>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+        <div class="p-3 rounded-xl surface-box">
+          <div class="font-bold mb-1.5" style="color:var(--brand-ink);">فیلم‌ها (${toPersianDigits(periodMedia.length)})</div>
+          ${periodMedia.length ? periodMedia.map(m => `<div class="truncate">• ${m.title}</div>`).join('') : '<span class="text-muted">موردی نیست</span>'}
+        </div>
+        <div class="p-3 rounded-xl surface-box">
+          <div class="font-bold mb-1.5" style="color:var(--ok-ink);">کتاب‌ها (${toPersianDigits(periodBooks.length)})</div>
+          ${periodBooks.length ? periodBooks.map(b => `<div class="truncate">• ${b.title}</div>`).join('') : '<span class="text-muted">موردی نیست</span>'}
+        </div>
+        <div class="p-3 rounded-xl surface-box">
+          <div class="font-bold mb-1.5" style="color:var(--warn-ink);">خریدها (${toPersianDigits(periodShop.length)})</div>
+          ${periodShop.length ? periodShop.map(s => `<div class="truncate">• ${s.title}</div>`).join('') : '<span class="text-muted">موردی نیست</span>'}
+        </div>
+        <div class="p-3 rounded-xl surface-box">
+          <div class="font-bold mb-1.5" style="color:var(--sky-ink);">تفریح‌ها (${toPersianDigits(periodLeisure.length)})</div>
+          ${periodLeisure.length ? periodLeisure.map(l => `<div class="truncate">• ${l.title}</div>`).join('') : '<span class="text-muted">موردی نیست</span>'}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function mountPeriodCharts(days, chartPrefix) {
+  applyChartFont();
+  if (!window.Chart) return;
+  const moodCtx = document.getElementById(`${chartPrefix}-mood-chart`);
+  if (moodCtx) {
+    const counts = MOOD_LIST.map(m => days.filter(d => state.dailyMeta[d] && state.dailyMeta[d].mood === m.id).length);
+    const total = counts.reduce((a, b) => a + b, 0);
+    activeCharts.push(new Chart(moodCtx, {
+      type: 'doughnut',
+      data: {
+        labels: total ? MOOD_LIST.map(m => `${m.emoji} ${m.label}`) : ['بدون داده'],
+        datasets: [{ data: total ? counts : [1], backgroundColor: total ? MOOD_LIST.map(m => m.color) : ['#343842'], borderWidth: 0 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    }));
+  }
+  const wCtx = document.getElementById(`${chartPrefix}-weather-chart`);
+  if (wCtx) {
+    const sliceDays = days.length > 60 ? days.filter(d => state.dailyMeta[d] && state.dailyMeta[d].weather) : days;
+    if (sliceDays.length === 0) sliceDays.push(TODAY_ISO);
+    const colors = sliceDays.map(d => WEATHER_COLORS[(state.dailyMeta[d] && state.dailyMeta[d].weather) || 'none'] || WEATHER_COLORS.none);
+    const labels = sliceDays.map(d => `${formatJalaliShort(d)}: ${WEATHER_LABELS[(state.dailyMeta[d] && state.dailyMeta[d].weather) || 'none']}`);
+    activeCharts.push(new Chart(wCtx, {
+      type: 'pie',
+      data: { labels, datasets: [{ data: sliceDays.map(() => 1), backgroundColor: colors, borderWidth: 1, borderColor: state.theme === 'dark' ? '#191C22' : '#FFFFFF' }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    }));
+  }
+}
+
+/* ================= 7. MAIN VIEWS ================= */
+let activeCharts = [];
+function destroyCharts() { activeCharts.forEach(c => { try { c.destroy(); } catch (e) {} }); activeCharts = []; }
+
+function renderDailyView() {
+  const iso = state.selectedDate;
+  const meta = getDailyMeta(iso);
+
+  const regularTasks = state.tasks.filter(t => t.date === iso || (t.date < iso && t.status !== 'done' && t.status !== 'canceled'));
+  const projectTodoItems = [];
+  state.projects.forEach(p => {
+    p.sections.forEach(s => {
+      const sDate = s.date || iso;
+      if (sDate === iso || (sDate < iso && !s.done)) {
+        projectTodoItems.push({
+          isProjectSec: true, projId: p.id, secId: s.id, projTitle: p.title,
+          title: s.name, date: sDate, deadline: s.deadline || p.deadline || iso,
+          status: s.done ? 'done' : 'pending', durationMinutes: Number(s.durationMinutes || 0),
+          type: p.tag || 'پروژه', priority: 'بالا', isExam: false
+        });
+      }
+    });
+  });
+
+  const allDailyTodos = [...regularTasks, ...projectTodoItems];
+  const dayExpenses = state.expenses.filter(e => e.date === iso);
+  const dayExpenseSum = dayExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+  const dayShopping = state.shoppingList.filter(s => s.date && (s.date === iso || (s.date < iso && !s.done)));
+  const dayLeisure = state.leisureList.filter(l => l.date === iso);
+  const dayMedia = state.media.filter(m => (!m.watched && (!m.startDate || m.startDate <= iso)) || m.endDate === iso);
+  const dayBooks = state.booksList.filter(b => (b.status !== 'خوانده شده' && (!b.startDate || b.startDate <= iso)) || b.endDate === iso);
+
+  const activeHabits = state.habits.filter(h => !h.paused);
+  const taskTags = getTagsByCat('task');
+  const mediaTags = getTagsByCat('media');
+  const leisureTags = getTagsByCat('leisure');
+
+  document.getElementById('view-title').textContent = formatJalaliFull(iso);
+  document.getElementById('view-subtitle').textContent = iso === TODAY_ISO ? 'امروز' : 'نمای روز انتخاب‌شده';
+
+  const weathers = [
+    { id: 'sun', icon: 'sun', label: 'آفتابی', color: '#F9C265' },
+    { id: 'cloud', icon: 'cloud', label: 'ابری', color: '#8E9EAD' },
+    { id: 'rain', icon: 'cloud-rain', label: 'بارانی', color: '#6FB4D8' },
+    { id: 'snow', icon: 'snowflake', label: 'برفی', color: '#B9DFF2' }
+  ];
+
+  const html = `
+    <div class="flex items-center justify-between mb-5 pastel-card px-4 py-2.5">
+      <button type="button" id="prev-day-btn" class="flex items-center gap-1 text-xs font-bold text-muted hover:opacity-80"><i data-lucide="chevron-right" class="w-4 h-4"></i> روز قبل</button>
+      <span class="text-xs font-bold" style="color:var(--brand-ink);">${formatJalaliFull(iso)}</span>
+      <button type="button" id="next-day-btn" class="flex items-center gap-1 text-xs font-bold text-muted hover:opacity-80">روز بعد <i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 space-y-5">
+        <!-- To-Do List -->
+        <section class="pastel-card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="check-square" class="w-5 h-5" style="color:var(--brand-ink);"></i> کارهای امروز</h2>
+            <span class="text-xs text-muted">${toPersianDigits(allDailyTodos.filter(t => t.status === 'done').length)} از ${toPersianDigits(allDailyTodos.length)} انجام‌شده</span>
+          </div>
+
+          <div class="p-3 rounded-2xl surface-box space-y-2 mb-4">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="new-task-title" type="text" placeholder="عنوان کار جدید..." class="sm:col-span-6 px-3 py-2 rounded-xl border text-xs">
+              <select id="new-task-type" class="sm:col-span-3 px-2 py-2 rounded-xl border text-xs">
+                ${taskTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
+              </select>
+              <select id="new-task-prio" class="sm:col-span-3 px-2 py-2 rounded-xl border text-xs">
+                <option value="بالا">اهمیت بالا</option>
+                <option value="متوسط" selected>اهمیت متوسط</option>
+                <option value="کم">اهمیت کم</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs">
+                <span class="text-muted font-semibold">ددلاین:</span>
+                ${renderJalaliPickerHTML('new-task-dl', iso)}
+              </div>
+              <button type="button" id="add-task-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1" style="background:var(--brand-solid);"><i data-lucide="plus" class="w-3.5 h-3.5"></i> افزودن کار</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${allDailyTodos.length === 0 ? '<p class="text-xs text-muted py-4 text-center">هنوز کاری برای این روز ثبت نشده است.</p>' : allDailyTodos.map(t => {
+              const isCarriedOver = t.date < iso;
+              const boxStyle = getTaskCardStyle(t, iso);
+
+              if (t.isProjectSec) {
+                return `
+                  <div class="p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2" style="${boxStyle}">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                      <button type="button" data-action="toggle-proj-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
+                        ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                      </button>
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold ${t.status === 'done' ? 'line-through text-muted' : ''}">${t.title}</div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">${t.projTitle}</span>
+                          ${getDeadlineBadge(t.deadline, iso)}
+                          <button type="button" data-action="open-sec-duration" data-pid="${t.projId}" data-sid="${t.secId}" class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold flex items-center gap-1">
+                            <i data-lucide="clock-3" class="w-3 h-3 text-muted"></i>${formatDuration(t.durationMinutes)}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <button type="button" title="شروع تمرکز" data-action="open-focus" data-id="" data-pid="${t.projId}" data-sid="${t.secId}" data-title="${t.title}" class="p-1.5 rounded-lg surface-box text-muted hover:opacity-80"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                `;
+              }
+
+              return `
+                <div class="p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2" style="${boxStyle}">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <button type="button" data-action="task-status" data-id="${t.id}" data-status="${t.status === 'done' ? 'pending' : 'done'}" class="w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
+                      ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                    </button>
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold ${t.status === 'done' || t.status === 'canceled' ? 'line-through text-muted' : ''}">${t.title}</div>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold surface-box"><span class="inline-block w-1.5 h-1.5 rounded-full ml-1" style="background:${getTagColor(t.type, 'task')}"></span>${t.type}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="${getPriorityStyle(t.priority)}">${t.priority}</span>
+                        ${getDeadlineBadge(t.deadline, iso)}
+                        ${isCarriedOver ? `<span class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold text-muted">مانده از ${formatJalaliShort(t.date)}</span>` : ''}
+                        <button type="button" data-action="open-duration" data-id="${t.id}" class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold flex items-center gap-1">
+                          <i data-lucide="clock-3" class="w-3 h-3 text-muted"></i>${formatDuration(t.durationMinutes)}
+                        </button>
+                        ${t.status === 'canceled' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">کنسل</span>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button type="button" title="شروع تمرکز" data-action="open-focus" data-id="${t.id}" data-pid="" data-sid="" data-title="${t.title}" class="p-1.5 rounded-lg surface-box" style="color:var(--brand-ink);"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>
+                    <button type="button" title="ویرایش کار" data-action="edit-task" data-id="${t.id}" class="p-1.5 rounded-lg surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button type="button" title="تعویق به فردا" data-action="postpone-task" data-id="${t.id}" class="p-1.5 rounded-lg surface-box text-muted"><i data-lucide="clock" class="w-3.5 h-3.5"></i></button>
+                    ${t.status === 'canceled'
+                      ? `<button type="button" data-action="task-status" data-id="${t.id}" data-status="pending" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">بازگردانی</button>`
+                      : `<button type="button" title="کنسل" data-action="task-status" data-id="${t.id}" data-status="canceled" class="p-1.5 rounded-lg surface-box" style="color:var(--danger-ink);"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>`
+                    }
+                    <button type="button" title="حذف" data-action="delete-task" data-id="${t.id}" class="p-1.5 rounded-lg text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex flex-wrap items-center gap-4 mt-4 pt-3 border-t text-[11px] text-muted" style="border-color:var(--border);">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--danger-border);"></span> گذشته از ددلاین / امتحان</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--warn-border);"></span> نزدیک ددلاین (امروز تا ۲ روز آینده)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--border);"></span> کار عادی</span>
+          </div>
+        </section>
+
+        <!-- Journal & Photo Upload -->
+        <section class="pastel-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="notebook-pen" class="w-5 h-5" style="color:var(--brand-ink);"></i> اتفاقات روزانه و گالری عکس</h2>
+            <label class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer" style="background:var(--brand-bg);color:var(--brand-ink);">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5"></i><span>آپلود عکس</span>
+              <input id="journal-photo-input" type="file" accept="image/*" multiple class="hidden">
+            </label>
+          </div>
+          <textarea id="journal-textarea" rows="3" placeholder="امروز چه اتفاقی افتاد؟" class="w-full p-3.5 rounded-2xl border text-sm">${meta.journal || ''}</textarea>
+          ${meta.photos && meta.photos.length > 0 ? `
+            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mt-3">
+              ${meta.photos.map((src, idx) => `
+                <div class="relative rounded-xl overflow-hidden border aspect-square" style="border-color:var(--border);">
+                  <img src="${src}" data-action="preview-photo" data-src="${src}" class="w-full h-full object-cover cursor-pointer">
+                  <button type="button" data-action="delete-photo" data-idx="${idx}" class="absolute top-1 left-1 p-1 rounded-full bg-black/60 text-white"><i data-lucide="x" class="w-3 h-3"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+
+        <!-- University Projects -->
+        <section class="pastel-card p-5">
+          <h2 class="font-extrabold text-base flex items-center gap-2 mb-3"><i data-lucide="graduation-cap" class="w-5 h-5" style="color:var(--sky-ink);"></i> پروژه‌های دانشگاهی</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${state.projects.map(p => {
+              const doneCnt = p.sections.filter(s => s.done).length;
+              const pct = p.sections.length ? Math.round((doneCnt / p.sections.length) * 100) : 0;
+              const isDone = isProjectComplete(p);
+              return `
+                <div class="p-3.5 rounded-2xl surface-box">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="font-bold text-xs">${p.title}</span>
+                    <span class="text-xs font-extrabold" style="color:${isDone ? 'var(--ok-ink)' : 'var(--sky-ink)'};">${isDone ? 'تمام شده ✓' : toPersianDigits(pct) + '٪'}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1 mb-2">
+                    ${p.tag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" style="border-color:var(--border);"><span class="inline-block w-1.5 h-1.5 rounded-full ml-1" style="background:${getTagColor(p.tag, 'project')}"></span>${p.tag}</span>` : ''}
+                    ${p.deadline ? (isDone
+                      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">ددلاین: ${formatJalaliShort(p.deadline)}</span>`
+                      : getDeadlineBadge(p.deadline, iso)) : ''}
+                  </div>
+                  <div class="w-full h-1.5 rounded-full overflow-hidden mb-2.5" style="background:var(--border);">
+                    <div class="h-full rounded-full" style="width:${pct}%;background:${isDone ? 'var(--ok-ink)' : 'var(--brand-solid)'};"></div>
+                  </div>
+                  <div class="space-y-1">
+                    ${p.sections.map(s => `
+                      <button type="button" data-action="toggle-proj-sec" data-pid="${p.id}" data-sid="${s.id}" class="w-full flex items-center justify-between gap-2 text-xs text-right py-0.5">
+                        <span class="flex items-center gap-1.5">
+                          <i data-lucide="${s.done ? 'check-circle-2' : 'circle'}" class="w-3.5 h-3.5" style="color:${s.done ? 'var(--ok-ink)' : 'var(--muted)'};"></i>
+                          <span class="${s.done ? 'line-through text-muted' : ''}">${s.name}</span>
+                        </span>
+                        <span class="text-[10px] text-muted">${formatDuration(s.durationMinutes)}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      </div>
+
+      <!-- Side Column -->
+      <div class="lg:col-span-5 space-y-5">
+        <!-- Weather & Mood -->
+        <section class="pastel-card p-5 space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold flex items-center gap-1.5" style="color:var(--sky-ink);"><i data-lucide="thermometer" class="w-4 h-4"></i> دمای هوا</span>
+              <span id="temp-val-label" class="text-sm font-extrabold tabular-nums" style="color:var(--sky-ink);">${toPersianDigits(meta.temp)}°C</span>
+            </div>
+            <input id="temp-slider" type="range" min="-10" max="45" value="${meta.temp}" class="pastel-slider mb-3">
+            <div class="grid grid-cols-4 gap-2">
+              ${weathers.map(w => `
+                <button type="button" data-action="set-weather" data-val="${w.id}" class="py-2 rounded-xl border text-xs flex flex-col items-center gap-1 transition" style="${meta.weather === w.id ? 'background:var(--sky-bg);border-color:var(--sky-ink);color:var(--sky-ink);font-weight:700;' : 'border-color:var(--border);color:var(--muted);'}">
+                  <i data-lucide="${w.icon}" class="w-4 h-4" style="color:${w.color}"></i><span>${w.label}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="pt-3 border-t" style="border-color:var(--border);">
+            <div class="text-xs font-extrabold flex items-center gap-1.5 mb-2.5" style="color:var(--brand-ink);"><i data-lucide="smile" class="w-4 h-4"></i> مود امروز</div>
+            <div class="grid grid-cols-5 gap-1.5">
+              ${MOOD_LIST.map(m => `
+                <button type="button" data-action="set-mood" data-val="${m.id}" class="py-2 rounded-xl border text-[11px] flex flex-col items-center gap-1 transition" style="${meta.mood === m.id ? `background:var(--surface);border-color:${m.color};color:${m.color};font-weight:700;` : 'border-color:var(--border);color:var(--muted);'}">
+                  <i data-lucide="${m.icon}" class="w-4 h-4" style="color:${m.color}"></i><span>${m.label}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- Habits -->
+        <section class="pastel-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="flame" class="w-5 h-5" style="color:var(--warn-ink);"></i> هبیت‌های امروز</h2>
+            <button type="button" data-action="goto-view" data-view="habits" class="text-[11px] font-bold hover:underline" style="color:var(--brand-ink);">مدیریت</button>
+          </div>
+          <div class="space-y-2.5">
+            ${activeHabits.length === 0 ? '<p class="text-xs text-muted">همه هبیت‌ها متوقف شده‌اند.</p>' : activeHabits.map(h => {
+              const entry = getHabitEntry(iso, h.id);
+              return `
+                <div class="flex items-center justify-between gap-2 py-1.5 border-b" style="border-color:var(--border);">
+                  <span class="text-xs font-semibold flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-xl surface-box flex items-center justify-center"><i data-lucide="${h.icon || 'sparkles'}" class="w-3.5 h-3.5" style="color:var(--ok-ink);"></i></span>
+                    <span>${h.name}</span>
+                  </span>
+                  <div class="flex items-center gap-2">
+                    ${h.type === 'timed' || h.type === 'count' ? `
+                      <input type="number" min="0" value="${entry.val}" data-action="habit-val" data-hid="${h.id}" class="w-14 px-1.5 py-1 rounded-lg border text-center text-[11px]">
+                      <span class="text-[10px] text-muted">${h.type === 'timed' ? 'د' : 'عدد'}</span>
+                    ` : ''}
+                    <button type="button" data-action="toggle-habit" data-hid="${h.id}" class="toggle-track ${entry.done ? 'on' : ''}">
+                      <span class="toggle-thumb"></span>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <!-- Daily Expenses -->
+        <section class="pastel-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="wallet" class="w-5 h-5" style="color:var(--warn-ink);"></i> خرج‌های امروز</h2>
+            <span class="text-xs font-extrabold" style="color:var(--warn-ink);">${toPersianDigits(dayExpenseSum.toLocaleString())} ت</span>
+          </div>
+          <div class="grid grid-cols-12 gap-1.5 mb-3">
+            <input id="exp-title" type="text" placeholder="بابت..." class="col-span-5 px-2.5 py-1.5 rounded-xl border text-xs">
+            <input id="exp-amount" type="number" placeholder="مبلغ" class="col-span-3 px-2.5 py-1.5 rounded-xl border text-xs">
+            <select id="exp-cat" class="col-span-3 px-1.5 py-1.5 rounded-xl border text-xs">
+              <option value="خوراک">خوراک</option>
+              <option value="رفت‌وآمد">مسیر</option>
+              <option value="جزوه">جزوه</option>
+              <option value="تفریح">تفریح</option>
+            </select>
+            <button type="button" id="add-exp-btn" class="col-span-1 rounded-xl flex items-center justify-center" style="background:var(--warn-bg);color:var(--warn-ink);"><i data-lucide="plus" class="w-4 h-4"></i></button>
+          </div>
+          <div class="space-y-1.5">
+            ${dayExpenses.map(e => `
+              <div class="flex items-center justify-between text-xs py-1 border-b" style="border-color:var(--border);">
+                <span><span class="px-1.5 py-0.5 rounded text-[10px] ml-1 surface-box">${e.category}</span>${e.title}</span>
+                <span class="font-bold tabular-nums">${toPersianDigits(Number(e.amount).toLocaleString())}</span>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Combined Daily Movies, Series & Books -->
+        <section class="pastel-card p-5 space-y-3">
+          <h2 class="font-extrabold text-sm flex items-center gap-2"><i data-lucide="clapperboard" class="w-4 h-4" style="color:var(--brand-ink);"></i> فیلم، سریال و کتاب امروز</h2>
+          <div class="space-y-2">
+            <div class="flex gap-1.5">
+              <input id="daily-media-title" type="text" placeholder="نام فیلم، سریال یا کتاب..." class="flex-1 px-2.5 py-1.5 rounded-xl border text-xs">
+              <select id="daily-media-type" class="px-2 py-1.5 rounded-xl border text-xs">
+                <option value="سریال">سریال</option>
+                <option value="فیلم">فیلم</option>
+                <option value="کتاب">کتاب</option>
+              </select>
+              <button type="button" id="daily-add-media-btn" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">+</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <select id="daily-genre-select" class="px-2 py-1 rounded-xl border text-xs">
+                ${mediaTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
+              </select>
+              <button type="button" id="daily-add-genre-btn" class="px-2.5 py-1 rounded-xl surface-box text-[11px] font-bold">+ ژانر</button>
+              ${(state.dailySelectedGenres || []).map((g, i) => `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--brand-bg);color:var(--brand-ink);">${g} <button type="button" data-action="remove-daily-genre" data-idx="${i}">×</button></span>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            ${dayMedia.map(m => `
+              <div class="flex items-center justify-between p-2 rounded-xl surface-box text-xs gap-1">
+                <div class="min-w-0">
+                  <span class="font-semibold">${m.title}</span>
+                  <span class="text-[10px] text-muted">(${m.type})</span>
+                  ${(m.genres || []).map(g => `<span class="mr-1 text-[9px] px-1.5 py-0.5 rounded border" style="border-color:var(--border);">${g}</span>`).join('')}
+                </div>
+                <div class="flex items-center gap-1">
+                  ${m.type === 'سریال' ? `
+                    <button type="button" data-action="media-season" data-id="${m.id}" data-delta="-1" class="px-1 rounded border" style="border-color:var(--border);">-</button>
+                    <span class="font-bold" style="color:var(--brand-ink);" dir="ltr">S${m.season}</span>
+                    <button type="button" data-action="media-season" data-id="${m.id}" data-delta="1" class="px-1 rounded" style="background:var(--brand-bg);color:var(--brand-ink);">+</button>
+                    <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="-1" class="px-1 rounded border" style="border-color:var(--border);">-</button>
+                    <span class="font-bold" style="color:var(--sky-ink);" dir="ltr">E${m.episode}</span>
+                    <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="1" class="px-1 rounded" style="background:var(--sky-bg);color:var(--sky-ink);">+</button>
+                  ` : ''}
+                  <button type="button" data-action="toggle-watched-daily" data-id="${m.id}" title="اتمام / دیده شده" class="p-1 rounded-lg border" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-ink);' : 'border-color:var(--border);color:var(--muted);'}">
+                    <i data-lucide="${m.watched ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+
+            ${dayBooks.map(b => `
+              <div class="flex items-center justify-between p-2 rounded-xl surface-box text-xs gap-1">
+                <div class="min-w-0">
+                  <span class="font-semibold">${b.title}</span>
+                  <span class="text-[10px]" style="color:var(--ok-ink);">(کتاب)</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="-5" class="px-1.5 rounded border" style="border-color:var(--border);">-۵</button>
+                  <span class="font-bold" style="color:var(--ok-ink);">ص ${toPersianDigits(b.page)}/${toPersianDigits(b.total)}</span>
+                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="5" class="px-1.5 rounded" style="background:var(--ok-bg);color:var(--ok-ink);">+۵</button>
+                  <button type="button" data-action="toggle-book-daily" data-id="${b.id}" title="اتمام کتاب" class="p-1 rounded-lg border" style="${b.status === 'خوانده شده' ? 'background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-ink);' : 'border-color:var(--border);color:var(--muted);'}">
+                    <i data-lucide="${b.status === 'خوانده شده' ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Daily Leisure -->
+        <section class="pastel-card p-5 space-y-2.5">
+          <h2 class="font-extrabold text-sm flex items-center gap-2"><i data-lucide="ticket" class="w-4 h-4" style="color:var(--sky-ink);"></i> تفریح امروز</h2>
+          <div class="flex gap-1.5">
+            <input id="daily-leisure-title" type="text" placeholder="تفریح امروز..." class="flex-1 px-2.5 py-1.5 rounded-xl border text-xs">
+            <select id="daily-leisure-tag" class="px-2 py-1.5 rounded-xl border text-xs">
+              ${leisureTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
+            </select>
+            <button type="button" id="daily-add-leisure-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">+</button>
+          </div>
+          ${dayLeisure.length === 0 ? '<p class="text-xs text-muted">تفریحی برای امروز ثبت نشده.</p>' : `
+            <div class="space-y-1.5">
+              ${dayLeisure.map(l => {
+                const st = l.status || (l.done ? 'done' : 'pending');
+                return `
+                  <div class="flex items-center justify-between p-2 rounded-xl surface-box text-xs ${st !== 'pending' ? 'opacity-70' : ''}">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="font-semibold ${st !== 'pending' ? 'line-through' : ''}">${l.title}</span>
+                      ${l.tag ? `<span class="text-[10px] px-2 py-0.5 rounded-full" style="background:var(--sky-bg);color:var(--sky-ink);">${l.tag}</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <button type="button" data-action="leisure-status" data-id="${l.id}" data-status="${st === 'done' ? 'pending' : 'done'}" title="انجام شد" class="p-1 rounded-lg" style="${st === 'done' ? 'background:#2E7D5B;color:#FFFFFF;' : 'background:var(--ok-bg);color:var(--ok-ink);'}">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button type="button" data-action="leisure-status" data-id="${l.id}" data-status="${st === 'canceled' ? 'pending' : 'canceled'}" title="کنسل" class="p-1 rounded-lg" style="${st === 'canceled' ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+
+        <!-- Daily Shopping -->
+        <section class="pastel-card p-5">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-extrabold text-sm flex items-center gap-2"><i data-lucide="shopping-bag" class="w-4 h-4" style="color:var(--warn-ink);"></i> خریدهای امروز</h2>
+            <button type="button" data-action="goto-view" data-view="shopping" class="text-[11px] font-bold hover:underline" style="color:var(--brand-ink);">لیست کامل</button>
+          </div>
+          ${dayShopping.length === 0 ? '<p class="text-xs text-muted">موردی برای خرید امروز ثبت نشده.</p>' : `
+            <div class="space-y-1.5">
+              ${dayShopping.map(s => `
+                <button type="button" data-action="toggle-shop" data-id="${s.id}" class="w-full flex items-center justify-between p-2 rounded-xl surface-box text-xs text-right">
+                  <span class="flex items-center gap-2">
+                    <i data-lucide="${s.done ? 'check-square' : 'square'}" class="w-3.5 h-3.5" style="color:${s.done ? 'var(--ok-ink)' : 'var(--warn-ink)'};"></i>
+                    <span class="${s.done ? 'line-through text-muted' : 'font-semibold'}">${s.title}</span>
+                    ${s.date < iso && !s.done ? `<span class="text-[10px]" style="color:var(--danger-ink);">(${formatJalaliShort(s.date)})</span>` : ''}
+                  </span>
+                  ${s.tag ? `<span class="text-[10px] px-2 py-0.5 rounded-full" style="background:var(--warn-bg);color:var(--warn-ink);">${s.tag}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+          `}
+        </section>
+      </div>
+    </div>
+  `;
+  document.getElementById('app-view').innerHTML = html;
+}
+
+function renderWeeklyView() {
+  const sel = isoToJalali(state.selectedDate);
+  const weekStartISO = addDaysISO(state.selectedDate, -sel.wd);
+  const days = Array.from({ length: 7 }, (_, i) => addDaysISO(weekStartISO, i));
+
+  document.getElementById('view-title').textContent = `هفته جاری — ${formatJalaliShort(days[0])} تا ${formatJalaliShort(days[6])}`;
+  document.getElementById('view-subtitle').textContent = 'جدول هفتگی، پیگیری کارها، تیک مستقیم هبیت‌ها و پیشرفت پروژه‌ها';
+
+  const weekTasks = state.tasks.filter(t => days.includes(t.date));
+  const doneTasks = weekTasks.filter(t => t.status === 'done');
+  const pendingTasks = weekTasks.filter(t => t.status !== 'done' && t.status !== 'canceled');
+  const activeHabits = state.habits.filter(h => !h.paused);
+
+  const html = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
+      ${days.map(d => {
+        const j = isoToJalali(d);
+        const dTasks = state.tasks.filter(t => t.date === d);
+        const isToday = d === TODAY_ISO;
+        const hasExamOrOverdue = dTasks.some(t => t.isExam || t.type === 'امتحان' || (t.deadline && t.deadline < TODAY_ISO && t.status !== 'done'));
+        const hasImportant = dTasks.some(t => t.priority === 'بالا' && t.status !== 'done');
+        const boxStyle = hasExamOrOverdue
+          ? 'background:var(--danger-bg);border-color:var(--danger-border);border-top:3px solid var(--danger-border);'
+          : hasImportant ? 'background:var(--warn-bg);border-color:var(--warn-border);border-top:3px solid var(--warn-border);'
+          : isToday ? 'border-color:var(--brand-solid);background:var(--brand-bg);' : '';
+        return `
+          <button type="button" data-action="open-day" data-iso="${d}" class="pastel-card p-3 text-right transition flex flex-col min-h-[120px]" style="${boxStyle}">
+            <div class="flex items-center justify-between w-full mb-2 pb-1.5 border-b" style="border-color:var(--border);">
+              <span class="text-xs font-bold" style="${hasExamOrOverdue ? 'color:var(--danger-ink);' : hasImportant ? 'color:var(--warn-ink);' : isToday ? 'color:var(--brand-ink);' : ''}">${j.wdName}</span>
+              <span class="text-xs font-extrabold text-muted">${toPersianDigits(j.jd)} ${j.mName}</span>
+            </div>
+            <div class="space-y-1 w-full">
+              ${dTasks.slice(0, 4).map(t => `<div class="text-[11px] truncate px-1.5 py-0.5 rounded surface-box ${t.status === 'done' ? 'line-through text-muted' : ''}">${t.title}</div>`).join('')}
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm flex items-center gap-2 mb-3" style="color:var(--ok-ink);"><i data-lucide="check-circle-2" class="w-4 h-4"></i> کارهای انجام‌شده (${toPersianDigits(doneTasks.length)})</h2>
+        <div class="space-y-2">
+          ${doneTasks.length === 0 ? '<p class="text-xs text-muted">موردی ثبت نشده.</p>' : doneTasks.map(t => `
+            <div class="p-2.5 rounded-xl surface-box text-xs flex items-center justify-between gap-2">
+              <button type="button" data-action="task-status" data-id="${t.id}" data-status="pending" class="flex items-center gap-2 text-right flex-1">
+                <span class="w-4 h-4 rounded flex items-center justify-center" style="background:var(--ok-bg);color:var(--ok-ink);"><i data-lucide="check" class="w-3 h-3"></i></span>
+                <span class="line-through text-muted">${t.title}</span>
+              </button>
+              <span class="text-[10px] text-muted">${formatJalaliShort(t.date)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm flex items-center gap-2 mb-3" style="color:var(--warn-ink);"><i data-lucide="circle-dashed" class="w-4 h-4"></i> کارهای مانده (${toPersianDigits(pendingTasks.length)})</h2>
+        <div class="space-y-2">
+          ${pendingTasks.length === 0 ? '<p class="text-xs text-muted">همه کارهای هفته انجام شده‌اند!</p>' : pendingTasks.map(t => `
+            <div class="p-2.5 rounded-xl surface-box text-xs flex items-center justify-between gap-2">
+              <button type="button" data-action="task-status" data-id="${t.id}" data-status="done" class="flex items-center gap-2 text-right flex-1">
+                <span class="w-4 h-4 rounded border inline-block" style="border-color:var(--warn-ink);"></span>
+                <span>${t.title}</span>
+              </button>
+              <span class="text-[10px] text-muted">${formatJalaliShort(t.date)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    </div>
+
+    <section class="pastel-card p-5 mb-6">
+      <h2 class="font-extrabold text-base mb-3 flex items-center gap-2"><i data-lucide="grid" class="w-5 h-5" style="color:var(--ok-ink);"></i> جدول هفتگی هبیت‌ها</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-right">
+          <thead>
+            <tr class="border-b text-muted" style="border-color:var(--border);">
+              <th class="py-2 pl-3">عادت</th>
+              ${days.map(d => `<th class="py-2 text-center">${isoToJalali(d).wdName}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${activeHabits.map(h => `
+              <tr class="border-b" style="border-color:var(--border);">
+                <td class="py-2.5 pl-3 font-semibold flex items-center gap-2"><i data-lucide="${h.icon || 'sparkles'}" class="w-3.5 h-3.5" style="color:var(--ok-ink);"></i>${h.name}</td>
+                ${days.map(d => {
+                  const e = getHabitEntry(d, h.id);
+                  return `<td class="py-2 text-center"><button type="button" data-action="toggle-habit-day" data-iso="${d}" data-hid="${h.id}" class="inline-block w-6 h-6 rounded-lg transition" style="background:${e.done ? 'var(--ok-ink)' : 'var(--surface)'};border:1px solid var(--border);"></button></td>`;
+                }).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-base mb-3 flex items-center gap-2"><i data-lucide="bar-chart-3" class="w-5 h-5" style="color:var(--sky-ink);"></i> پیشرفت پروژه‌ها</h2>
+        <div class="relative h-56"><canvas id="weekly-proj-chart"></canvas></div>
+        <div class="mt-4 pt-3 border-t space-y-2" style="border-color:var(--border);">
+          <div class="text-xs font-extrabold text-muted">کارهای مانده پروژه‌ها:</div>
+          ${state.projects.flatMap(p => p.sections.filter(s => !s.done).map(s => `
+            <div class="p-2.5 rounded-xl surface-box text-xs flex flex-wrap items-center justify-between gap-2">
+              <button type="button" data-action="toggle-proj-sec" data-pid="${p.id}" data-sid="${s.id}" class="flex items-center gap-2 text-right font-semibold">
+                <i data-lucide="circle" class="w-3.5 h-3.5" style="color:var(--sky-ink);"></i><span>${s.name}</span>
+              </button>
+              <div class="flex items-center gap-1.5 text-[10px]">
+                <span class="text-muted">${p.title}</span>
+                ${s.deadline ? getDeadlineBadge(s.deadline, TODAY_ISO) : ''}
+                <span class="px-1.5 py-0.5 rounded border" style="border-color:var(--border);">${formatDuration(s.durationMinutes)}</span>
+              </div>
+            </div>
+          `)).join('') || '<p class="text-xs text-muted">تمام بخش‌ها تکمیل شده‌اند!</p>'}
+        </div>
+      </section>
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-base mb-3 flex items-center gap-2"><i data-lucide="trending-up" class="w-5 h-5" style="color:var(--warn-ink);"></i> روند مخارج هفته</h2>
+        <div class="relative h-64"><canvas id="weekly-exp-chart"></canvas></div>
+      </section>
+    </div>
+  `;
+  document.getElementById('app-view').innerHTML = html;
+
+  applyChartFont();
+  const projCtx = document.getElementById('weekly-proj-chart');
+  if (projCtx && window.Chart) {
+    activeCharts.push(new Chart(projCtx, {
+      type: 'bar',
+      data: {
+        labels: state.projects.map(p => `${p.title} (${formatDuration(getProjectTotalMins(p))})`),
+        datasets: [{
+          label: 'درصد پیشرفت',
+          data: state.projects.map(p => p.sections.length ? Math.round((p.sections.filter(s => s.done).length / p.sections.length) * 100) : 0),
+          backgroundColor: '#7AC4F0', borderRadius: 8
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+    }));
+  }
+
+  const expCtx = document.getElementById('weekly-exp-chart');
+  if (expCtx && window.Chart) {
+    activeCharts.push(new Chart(expCtx, {
+      type: 'line',
+      data: {
+        labels: days.map(d => isoToJalali(d).wdName),
+        datasets: [{
+          label: 'مبلغ خرج', data: days.map(d => state.expenses.filter(e => e.date === d).reduce((a, b) => a + Number(b.amount || 0), 0)),
+          borderColor: '#F9C265', backgroundColor: 'rgba(249, 194, 101, 0.18)', fill: true, tension: 0.35
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    }));
+  }
+}
+
+function renderRollingMonthlyView() {
+  const startISO = addDaysISO(TODAY_ISO, -7);
+  const days = Array.from({ length: 35 }, (_, i) => addDaysISO(startISO, i));
+  const rangeTasks = state.tasks.filter(t => days.includes(t.date));
+  const remainingTasks = rangeTasks.filter(t => t.status !== 'done' && t.status !== 'canceled');
+  const exams = rangeTasks.filter(t => t.isExam || t.type === 'امتحان' || t.priority === 'بالا');
+  const doneProjects = state.projects.filter(isProjectComplete);
+  const pendingProjects = state.projects.filter(p => !isProjectComplete(p));
+  const totalFocusMins = rangeTasks.reduce((a, b) => a + Number(b.durationMinutes || 0), 0) + Number(state.focusOnlyMinutes || 0);
+  const totalExp = state.expenses.filter(e => days.includes(e.date)).reduce((a, b) => a + Number(b.amount || 0), 0);
+
+  document.getElementById('view-title').textContent = `این ماه — ${formatJalaliShort(days[0])} تا ${formatJalaliShort(days[34])}`;
+  document.getElementById('view-subtitle').textContent = 'از یک هفته قبل تا چهار هفته بعد از امروز';
+
+  const html = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+      <div class="pastel-card p-3.5"><div class="text-[11px] font-bold" style="color:var(--brand-ink);">زمان تمرکز کل</div><div class="text-lg font-extrabold mt-0.5">${formatDuration(totalFocusMins)}</div></div>
+      <div class="pastel-card p-3.5"><div class="text-[11px] font-bold" style="color:var(--sky-ink);">کارهای باقی‌مانده</div><div class="text-lg font-extrabold mt-0.5">${toPersianDigits(remainingTasks.length)} مورد</div></div>
+      <div class="pastel-card p-3.5"><div class="text-[11px] font-bold" style="color:var(--warn-ink);">مجموع مخارج</div><div class="text-lg font-extrabold mt-0.5">${toPersianDigits(totalExp.toLocaleString())} ت</div></div>
+      <div class="pastel-card p-3.5"><div class="text-[11px] font-bold" style="color:var(--ok-ink);">پروژه‌های تکمیل‌شده</div><div class="text-lg font-extrabold mt-0.5">${toPersianDigits(doneProjects.length)} از ${toPersianDigits(state.projects.length)}</div></div>
+    </div>
+
+    <section class="pastel-card p-4 mb-5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-extrabold flex items-center gap-1" style="color:var(--danger-ink);"><i data-lucide="calendar-plus" class="w-4 h-4"></i> ثبت امتحان یا کار مهم:</span>
+        <input id="monthly-exam-title" type="text" placeholder="عنوان..." class="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border text-xs">
+        ${renderJalaliPickerHTML('m-exam-date', TODAY_ISO)}
+        <button type="button" id="add-monthly-exam-btn" class="px-4 py-1.5 rounded-xl text-white text-xs font-bold" style="background:var(--danger-border);">ثبت</button>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
+      <div class="lg:col-span-7 pastel-card p-4">
+        <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-muted mb-2">
+          ${J_WEEKDAYS.map(w => `<div>${w}</div>`).join('')}
+        </div>
+        <div class="grid grid-cols-7 gap-1.5">
+          ${days.map(d => {
+            const j = isoToJalali(d);
+            const dTasks = state.tasks.filter(t => t.date === d);
+            const isToday = d === TODAY_ISO;
+            const isPast = d < TODAY_ISO;
+            const hasExam = dTasks.some(t => t.isExam || t.type === 'امتحان');
+            const hasWarn = dTasks.some(t => t.priority === 'بالا' && t.status !== 'done');
+            const cellStyle = isToday
+              ? 'background:var(--brand-bg);border-color:var(--brand-solid);'
+              : hasExam ? 'background:var(--danger-bg);border-color:var(--danger-border);'
+              : hasWarn ? 'background:var(--warn-bg);border-color:var(--warn-border);'
+              : isPast ? 'background:var(--past-bg);border-color:var(--border);opacity:0.65;'
+              : 'background:var(--surface);border-color:var(--border);';
+            return `
+              <button type="button" data-action="open-day" data-iso="${d}" class="p-2 rounded-xl border text-right min-h-[66px] flex flex-col justify-between transition" style="${cellStyle}">
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-xs font-extrabold">${toPersianDigits(j.jd)}</span>
+                  <span class="text-[9px] text-muted">${j.mName}</span>
+                </div>
+                <div class="flex flex-wrap gap-1 mt-1">
+                  ${dTasks.slice(0, 5).map(t => `<span class="w-1.5 h-1.5 rounded-full" style="background:${t.isExam || t.type === 'امتحان' ? 'var(--danger-ink)' : t.status === 'done' ? 'var(--ok-ink)' : 'var(--sky-ink)'}"></span>`).join('')}
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 space-y-4">
+        <section class="pastel-card p-4">
+          <h2 class="font-extrabold text-sm flex items-center gap-2 mb-3" style="color:var(--sky-ink);"><i data-lucide="list-todo" class="w-4 h-4"></i> کارهای باقی‌مانده</h2>
+          <div class="space-y-2 max-h-52 overflow-y-auto">
+            ${remainingTasks.length === 0 ? '<p class="text-xs text-muted">کار باقی‌مانده‌ای نیست!</p>' : remainingTasks.map(t => `
+              <div class="p-2.5 rounded-xl surface-box text-xs flex items-center justify-between gap-2">
+                <button type="button" data-action="task-status" data-id="${t.id}" data-status="done" class="flex items-center gap-2 text-right flex-1">
+                  <span class="w-4 h-4 rounded border inline-block flex-shrink-0" style="border-color:var(--sky-ink);"></span>
+                  <span class="font-semibold">${t.title}</span>
+                </button>
+                <span class="text-[10px] text-muted">${formatJalaliShort(t.date)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <section class="pastel-card p-4">
+          <h2 class="font-extrabold text-sm flex items-center gap-2 mb-2.5" style="color:var(--danger-ink);"><i data-lucide="calendar-clock" class="w-4 h-4"></i> امتحانات و کارهای مهم</h2>
+          <div class="space-y-2">
+            ${exams.map(t => `
+              <button type="button" data-action="open-day" data-iso="${t.date}" class="w-full text-right p-2.5 rounded-xl border text-xs flex justify-between items-center" style="background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-ink);">
+                <span class="font-bold">${t.title}</span>
+                <span class="text-[10px]">${formatJalaliShort(t.date)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3 flex items-center gap-2"><i data-lucide="bar-chart-3" class="w-4 h-4" style="color:var(--warn-ink);"></i> پیشرفت پروژه‌های تکمیل‌نشده</h2>
+        <div class="relative h-56"><canvas id="monthly-pending-proj-chart"></canvas></div>
+      </section>
+      <div class="space-y-4">
+        <section class="pastel-card p-4">
+          <h2 class="font-extrabold text-sm mb-2" style="color:var(--ok-ink);">پروژه‌های انجام‌شده (${toPersianDigits(doneProjects.length)})</h2>
+          ${doneProjects.length === 0 ? '<p class="text-xs text-muted">هنوز پروژه‌ای تکمیل نشده.</p>' : doneProjects.map(p => `<div class="p-2 rounded-xl surface-box text-xs font-bold mb-1 flex justify-between"><span>✓ ${p.title}</span>${p.deadline ? `<span>ددلاین: ${formatJalaliShort(p.deadline)}</span>` : ''}</div>`).join('')}
+        </section>
+        <section class="pastel-card p-4">
+          <h2 class="font-extrabold text-sm mb-2" style="color:var(--warn-ink);">پروژه‌های مانده (${toPersianDigits(pendingProjects.length)})</h2>
+          ${pendingProjects.map(p => {
+            const pct = p.sections.length ? Math.round((p.sections.filter(s => s.done).length / p.sections.length) * 100) : 0;
+            return `<div class="p-2 rounded-xl surface-box text-xs flex justify-between mb-1"><span class="font-bold">${p.title}</span><span>${toPersianDigits(pct)}٪</span></div>`;
+          }).join('')}
+        </section>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3 flex items-center gap-2"><i data-lucide="trending-up" class="w-4 h-4" style="color:var(--warn-ink);"></i> روند خطی مخارج</h2>
+        <div class="relative h-56"><canvas id="monthly-line-chart"></canvas></div>
+      </section>
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3 flex items-center gap-2"><i data-lucide="pie-chart" class="w-4 h-4" style="color:var(--sky-ink);"></i> تفکیک دسته‌بندی خرج‌ها</h2>
+        <div class="relative h-56"><canvas id="monthly-pie-chart"></canvas></div>
+      </section>
+    </div>
+
+    ${renderPeriodAnalyticsHTML(days, 'monthly')}
+  `;
+  document.getElementById('app-view').innerHTML = html;
+
+  applyChartFont();
+  const pendProjCtx = document.getElementById('monthly-pending-proj-chart');
+  if (pendProjCtx && window.Chart) {
+    activeCharts.push(new Chart(pendProjCtx, {
+      type: 'bar',
+      data: {
+        labels: pendingProjects.length ? pendingProjects.map(p => p.title) : ['همه تکمیل شده'],
+        datasets: [{
+          label: 'درصد پیشرفت',
+          data: pendingProjects.length ? pendingProjects.map(p => p.sections.length ? Math.round((p.sections.filter(s => s.done).length / p.sections.length) * 100) : 0) : [100],
+          backgroundColor: '#F9C265', borderRadius: 8
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+    }));
+  }
+
+  const lineCtx = document.getElementById('monthly-line-chart');
+  if (lineCtx && window.Chart) {
+    activeCharts.push(new Chart(lineCtx, {
+      type: 'line',
+      data: {
+        labels: days.map(d => formatJalaliShort(d)),
+        datasets: [{
+          label: 'مبلغ خرج', data: days.map(d => state.expenses.filter(e => e.date === d).reduce((a, b) => a + Number(b.amount || 0), 0)),
+          borderColor: '#7AC4F0', backgroundColor: 'rgba(122, 196, 240, 0.18)', fill: true, tension: 0.3
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    }));
+  }
+  const pieCtx = document.getElementById('monthly-pie-chart');
+  if (pieCtx && window.Chart) {
+    const cats = ['خوراک', 'رفت‌وآمد', 'جزوه', 'تفریح'];
+    const sums = cats.map(c => state.expenses.filter(e => e.category === c).reduce((a, b) => a + Number(b.amount || 0), 0));
+    activeCharts.push(new Chart(pieCtx, {
+      type: 'doughnut',
+      data: { labels: cats, datasets: [{ data: sums.some(s => s > 0) ? sums : [1, 1, 1, 1], backgroundColor: ['#5ED399', '#7AC4F0', '#F9C265', '#A5B8FF'], borderWidth: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false }
+    }));
+  }
+  mountPeriodCharts(days, 'monthly');
+}
+
+function renderMonthMiniGrid(jy, jm, large = false) {
+  const len = jalaaliMonthLength(jy, jm);
+  const firstISO = jalaliToISO(jy, jm, 1);
+  const firstWD = isoToJalali(firstISO).wd;
+  const cells = [];
+  for (let i = 0; i < firstWD; i++) cells.push(null);
+  for (let d = 1; d <= len; d++) cells.push(jalaliToISO(jy, jm, d));
+
+  return `
+    <div class="pastel-card p-4">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b" style="border-color:var(--border);">
+        <button type="button" data-action="open-month" data-jm="${jm}" class="font-extrabold text-sm hover:underline" style="color:var(--brand-ink);">${J_MONTHS[jm]} ${toPersianDigits(jy)}</button>
+        <span class="text-[11px] text-muted">${toPersianDigits(len)} روز</span>
+      </div>
+      <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-muted mb-1">
+        ${['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].map(w => `<div>${w}</div>`).join('')}
+      </div>
+      <div class="grid grid-cols-7 gap-1">
+        ${cells.map(iso => {
+          if (!iso) return '<div></div>';
+          const j = isoToJalali(iso);
+          const dTasks = state.tasks.filter(t => t.date === iso);
+          const isToday = iso === TODAY_ISO;
+          const isPast = iso < TODAY_ISO;
+          const hasExam = dTasks.some(t => t.isExam || t.type === 'امتحان');
+          const hasWarn = dTasks.some(t => t.priority === 'بالا' && t.status !== 'done');
+
+          let st = 'background:var(--surface);color:var(--ink);';
+          if (isToday) st = 'background:var(--brand-solid);color:#FFFFFF;font-weight:800;';
+          else if (hasExam) st = 'background:var(--danger-bg);color:var(--danger-ink);border:1px solid var(--danger-border);font-weight:800;';
+          else if (hasWarn) st = 'background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-border);font-weight:700;';
+          else if (dTasks.length > 0) st = 'background:var(--sky-bg);color:var(--sky-ink);font-weight:700;';
+          else if (isPast) st = 'background:var(--past-bg);color:var(--muted);opacity:0.65;';
+
+          return `
+            <button type="button" data-action="open-day" data-iso="${iso}" class="${large ? 'py-1.5 min-h-[40px]' : 'py-1 min-h-[30px]'} rounded-lg text-[11px] flex flex-col items-center justify-center transition" style="${st}">
+              <span>${toPersianDigits(j.jd)}</span>
+              ${dTasks.length > 0 ? `<span class="flex gap-0.5 mt-0.5">${dTasks.slice(0, 4).map(t => `<span class="w-1 h-1 rounded-full" style="background:${isToday ? '#FFFFFF' : t.isExam || t.type === 'امتحان' ? 'var(--danger-ink)' : 'var(--sky-ink)'}"></span>`).join('')}</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderSeasonalView() {
+  const sIdx = state.selectedSeason;
+  const jy = state.selectedYear;
+  const startMonth = sIdx * 3 + 1;
+  const months = [startMonth, startMonth + 1, startMonth + 2];
+  const seasonDays = [];
+  months.forEach(jm => {
+    const len = jalaaliMonthLength(jy, jm);
+    for (let d = 1; d <= len; d++) seasonDays.push(jalaliToISO(jy, jm, d));
+  });
+  const doneProjects = state.projects.filter(isProjectComplete);
+  const pendingProjects = state.projects.filter(p => !isProjectComplete(p));
+  const seasonExams = state.tasks.filter(t => seasonDays.includes(t.date) && (t.isExam || t.type === 'امتحان' || t.priority === 'بالا'));
+
+  document.getElementById('view-title').textContent = `${J_SEASONS[sIdx]} ${toPersianDigits(jy)}`;
+  document.getElementById('view-subtitle').textContent = 'تقویم سه‌ماهه، امتحانات و کارهای مهم فصل';
+
+  const html = `
+    <div class="flex gap-2 mb-5 flex-wrap">
+      ${J_SEASONS.map((name, idx) => `<button type="button" data-action="set-season" data-idx="${idx}" class="px-4 py-2 rounded-xl text-xs font-bold border transition" style="${idx === sIdx ? 'background:var(--brand-bg);border-color:var(--brand-solid);color:var(--brand-ink);' : 'background:var(--card);border-color:var(--border);color:var(--muted);'}">${name}</button>`).join('')}
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+      ${months.map(jm => renderMonthMiniGrid(jy, jm, true)).join('')}
+    </div>
+
+    <section class="pastel-card p-5 mb-5">
+      <h2 class="font-extrabold text-sm flex items-center gap-2 mb-3" style="color:var(--danger-ink);"><i data-lucide="calendar-clock" class="w-4 h-4"></i> کارهای مهم و امتحانات فصل (${toPersianDigits(seasonExams.length)})</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+        ${seasonExams.length === 0 ? '<p class="text-xs text-muted">موردی ثبت نشده.</p>' : seasonExams.map(t => `
+          <button type="button" data-action="open-day" data-iso="${t.date}" class="p-3 rounded-xl border text-xs flex justify-between items-center text-right" style="background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-ink);">
+            <span class="font-bold">${t.title}</span>
+            <span class="text-[10px]">${formatJalaliShort(t.date)}</span>
+          </button>
+        `).join('')}
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-2.5" style="color:var(--ok-ink);">پروژه‌های انجام‌شده (${toPersianDigits(doneProjects.length)})</h2>
+        ${doneProjects.length === 0 ? '<p class="text-xs text-muted">هنوز پروژه‌ای تکمیل نشده.</p>' : doneProjects.map(p => `<div class="p-2 rounded-xl surface-box text-xs font-bold mb-1.5 flex justify-between"><span>✓ ${p.title}</span>${p.deadline ? `<span>ددلاین: ${formatJalaliShort(p.deadline)}</span>` : ''}</div>`).join('')}
+      </section>
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-2.5" style="color:var(--warn-ink);">پروژه‌های مانده (${toPersianDigits(pendingProjects.length)})</h2>
+        ${pendingProjects.map(p => {
+          const pct = p.sections.length ? Math.round((p.sections.filter(s => s.done).length / p.sections.length) * 100) : 0;
+          return `<div class="p-2 rounded-xl surface-box text-xs flex justify-between mb-1.5"><span class="font-bold">${p.title}</span><span>${toPersianDigits(pct)}٪</span></div>`;
+        }).join('')}
+      </section>
+    </div>
+    ${renderPeriodAnalyticsHTML(seasonDays, 'seasonal')}
+  `;
+  document.getElementById('app-view').innerHTML = html;
+  mountPeriodCharts(seasonDays, 'seasonal');
+}
+
+function renderYearlyView() {
+  const jy = state.selectedYear;
+  const yearDays = [];
+  for (let jm = 1; jm <= 12; jm++) {
+    const len = jalaaliMonthLength(jy, jm);
+    for (let d = 1; d <= len; d++) yearDays.push(jalaliToISO(jy, jm, d));
+  }
+  document.getElementById('view-title').textContent = `سال ${toPersianDigits(jy)}`;
+  document.getElementById('view-subtitle').textContent = 'روی هر روز یا نام ماه کلیک کنید تا مستقیم به صفحه آن بروید';
+
+  const html = `
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      ${Array.from({ length: 12 }, (_, i) => renderMonthMiniGrid(jy, i + 1, false)).join('')}
+    </div>
+    ${renderPeriodAnalyticsHTML(yearDays, 'yearly')}
+  `;
+  document.getElementById('app-view').innerHTML = html;
+  mountPeriodCharts(yearDays, 'yearly');
+}
+
+function renderProjectsGoalsView() {
+  document.getElementById('view-title').textContent = 'پروژه‌ها، اهداف و تگ‌ها';
+  document.getElementById('view-subtitle').textContent = 'مدیریت اولویت اهداف، ددلاین زیربخش‌های پروژه و دسته‌بندی تگ‌ها';
+
+  const horizons = [
+    { id: 'daily', label: 'روزانه' },
+    { id: 'weekly', label: 'هفتگی' },
+    { id: 'monthly', label: 'ماهانه' },
+    { id: 'yearly', label: 'سالانه' }
+  ];
+  const projTags = getTagsByCat('project');
+
+  const html = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <section class="lg:col-span-6 pastel-card p-5">
+        <h2 class="font-extrabold text-base flex items-center gap-2 mb-4"><i data-lucide="target" class="w-5 h-5" style="color:var(--brand-ink);"></i> اهداف آبشاری</h2>
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+          <input id="new-goal-text" type="text" placeholder="هدف جدید..." class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border text-xs">
+          <select id="new-goal-horizon" class="px-2 py-2 rounded-xl border text-xs">
+            ${horizons.map(h => `<option value="${h.id}">${h.label}</option>`).join('')}
+          </select>
+          <input id="new-goal-color" type="color" value="#7AC4F0" class="color-circle-input" title="انتخاب رنگ">
+          <button type="button" id="add-goal-btn" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
+        </div>
+        <div class="space-y-4">
+          ${horizons.map(h => {
+            const list = state.goals.filter(g => g.horizon === h.id);
+            return `
+              <div>
+                <div class="text-xs font-extrabold text-muted mb-1.5">اهداف ${h.label}</div>
+                <div class="space-y-1.5">
+                  ${list.map(g => `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl surface-box text-xs gap-2">
+                      <button type="button" data-action="toggle-goal" data-id="${g.id}" class="flex items-center gap-2 text-right flex-1">
+                        <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${g.color || '#7AC4F0'}"></span>
+                        <span class="${g.done ? 'line-through text-muted' : 'font-bold'}">${g.text}</span>
+                      </button>
+                      <div class="flex items-center gap-1">
+                        <button type="button" data-action="move-goal" data-id="${g.id}" data-dir="-1" class="p-1 rounded border" style="border-color:var(--border);"><i data-lucide="chevron-up" class="w-3 h-3"></i></button>
+                        <button type="button" data-action="move-goal" data-id="${g.id}" data-dir="1" class="p-1 rounded border" style="border-color:var(--border);"><i data-lucide="chevron-down" class="w-3 h-3"></i></button>
+                        <button type="button" data-action="delete-goal" data-id="${g.id}" class="p-1 rounded" style="color:var(--danger-ink);"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </section>
+
+      <div class="lg:col-span-6 space-y-5">
+        <section class="pastel-card p-5">
+          <h2 class="font-extrabold text-base flex items-center gap-2 mb-3"><i data-lucide="folder-kanban" class="w-5 h-5" style="color:var(--sky-ink);"></i> پروژه‌های دانشگاهی</h2>
+          <div class="space-y-2 mb-4 p-3 rounded-2xl surface-box">
+            <div class="flex flex-wrap gap-2">
+              <input id="new-proj-title" type="text" placeholder="نام پروژه..." class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border text-xs">
+              <select id="new-proj-tag" class="px-2.5 py-2 rounded-xl border text-xs">
+                ${projTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="text-muted">ددلاین پروژه:</span>
+              ${renderJalaliPickerHTML('new-proj-dl', TODAY_ISO)}
+              <button type="button" id="add-proj-btn" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">ایجاد پروژه</button>
+            </div>
+          </div>
+          <div class="space-y-3">
+            ${state.projects.map(p => `
+              <div class="p-3.5 rounded-2xl surface-box">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="font-bold text-sm">${p.title}</span>
+                  ${p.tag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" style="border-color:var(--border);"><span class="inline-block w-1.5 h-1.5 rounded-full ml-1" style="background:${getTagColor(p.tag, 'project')}"></span>${p.tag}</span>` : ''}
+                </div>
+                <div class="space-y-1 mb-2.5">
+                  ${p.sections.map(s => `
+                    <div class="flex items-center justify-between text-xs py-0.5">
+                      <button type="button" data-action="toggle-proj-sec" data-pid="${p.id}" data-sid="${s.id}" class="flex items-center gap-2 text-right">
+                        <i data-lucide="${s.done ? 'check-circle-2' : 'circle'}" class="w-3.5 h-3.5" style="color:${s.done ? 'var(--ok-ink)' : 'var(--muted)'};"></i>
+                        <span class="${s.done ? 'line-through text-muted' : ''}">${s.name}</span>
+                      </button>
+                      <span class="text-[10px] text-muted">${s.deadline ? formatJalaliShort(s.deadline) : ''} · ${formatDuration(s.durationMinutes)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="flex flex-wrap gap-1.5 items-center">
+                  <input type="text" data-proj-sec-input="${p.id}" placeholder="زیربخش جدید..." class="flex-1 min-w-[110px] px-2.5 py-1.5 rounded-xl border text-xs">
+                  ${renderJalaliPickerHTML(`sec-dl-${p.id}`, TODAY_ISO)}
+                  <button type="button" data-action="add-proj-sec" data-pid="${p.id}" class="px-3 py-1.5 rounded-xl text-xs font-bold" style="background:var(--brand-bg);color:var(--brand-ink);">+ بخش</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <section class="pastel-card p-5">
+          <h2 class="font-extrabold text-base flex items-center gap-2 mb-3"><i data-lucide="tags" class="w-5 h-5" style="color:var(--brand-ink);"></i> مدیریت تگ‌ها</h2>
+          <div class="flex flex-wrap items-center gap-2 mb-4">
+            <input id="new-tag-name" type="text" placeholder="نام تگ..." class="flex-1 min-w-[120px] px-3 py-2 rounded-xl border text-xs">
+            <select id="new-tag-cat" class="px-2 py-2 rounded-xl border text-xs">
+              ${Object.entries(TAG_CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}
+            </select>
+            <input id="new-tag-color" type="color" value="#7AC4F0" class="color-circle-input" title="دایره انتخاب رنگ">
+            <button type="button" id="add-tag-btn" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
+          </div>
+          <div class="space-y-3">
+            ${Object.entries(TAG_CATEGORIES).map(([catKey, catLabel]) => `
+              <div>
+                <div class="text-[11px] font-bold text-muted mb-1">${catLabel}</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${getTagsByCat(catKey).map(tg => `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full surface-box text-xs font-bold">
+                      <span class="w-2 h-2 rounded-full" style="background:${tg.color}"></span>
+                      <span>${tg.name}</span>
+                      <button type="button" data-action="delete-tag" data-id="${tg.id}" class="text-muted hover:opacity-70"><i data-lucide="x" class="w-3 h-3"></i></button>
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      </div>
+    </div>
+  `;
+  document.getElementById('app-view').innerHTML = html;
+}
+
+function renderShoppingView() {
+  document.getElementById('view-title').textContent = 'لیست خرید';
+  document.getElementById('view-subtitle').textContent = 'مدیریت اقلام خرید با تگ نوع و تاریخ اختیاری';
+  const shopTags = getTagsByCat('shopping');
+
+  document.getElementById('app-view').innerHTML = `
+    <section class="pastel-card p-5 max-w-3xl">
+      <div class="space-y-2.5 mb-5 p-3.5 rounded-2xl surface-box">
+        <div class="flex flex-wrap gap-2">
+          <input id="shop-title" type="text" placeholder="نام کالا..." class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border text-xs">
+          <select id="shop-tag" class="px-2.5 py-2 rounded-xl border text-xs">
+            ${shopTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="shop-has-date" type="checkbox" class="rounded">
+            <span>تعیین تاریخ خرید:</span>
+          </label>
+          ${renderJalaliPickerHTML('shop-date', TODAY_ISO)}
+          <button type="button" id="add-shop-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
+        </div>
+      </div>
+      <div class="space-y-2">
+        ${state.shoppingList.map(s => `
+          <div class="flex items-center justify-between p-3 rounded-2xl surface-box ${s.done ? 'opacity-65' : ''}">
+            <button type="button" data-action="toggle-shop" data-id="${s.id}" class="flex items-center gap-2.5 text-right flex-1 flex-wrap">
+              <i data-lucide="${s.done ? 'check-square' : 'square'}" class="w-4 h-4" style="color:${s.done ? 'var(--ok-ink)' : 'var(--warn-ink)'};"></i>
+              <span class="text-sm font-semibold ${s.done ? 'line-through' : ''}">${s.title}</span>
+              ${s.tag ? `<span class="text-[10px] px-2 py-0.5 rounded-full" style="background:var(--warn-bg);color:var(--warn-ink);">${s.tag}</span>` : ''}
+              ${s.date ? `<span class="text-[10px] px-2 py-0.5 rounded-full border text-muted" style="border-color:var(--border);">${formatJalaliShort(s.date)}</span>` : ''}
+            </button>
+            <button type="button" data-action="delete-shop" data-id="${s.id}" class="text-muted"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+        `).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderMoviesView() {
+  document.getElementById('view-title').textContent = 'لیست فیلم و سریال';
+  document.getElementById('view-subtitle').textContent = 'تاریخ شروع و پایان، ژانرها، فصل و قسمت سریال‌ها';
+  const movies = state.media.filter(m => m.type === 'فیلم');
+  const series = state.media.filter(m => m.type === 'سریال');
+  const mediaTags = getTagsByCat('media');
+
+  document.getElementById('app-view').innerHTML = `
+    <div class="pastel-card p-5 mb-5 max-w-4xl space-y-3">
+      <div class="flex flex-wrap gap-2">
+        <input id="media-title" type="text" placeholder="نام فیلم یا سریال..." class="flex-1 min-w-[150px] px-3 py-2 rounded-xl border text-xs">
+        <select id="media-type" class="px-3 py-2 rounded-xl border text-xs">
+          <option value="سریال">سریال</option>
+          <option value="فیلم">فیلم</option>
+        </select>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <span class="font-bold text-muted">تاریخ شروع:</span>
+        ${renderJalaliPickerHTML('media-start', TODAY_ISO)}
+        <label class="flex items-center gap-1 cursor-pointer"><input id="media-has-end" type="checkbox" class="rounded"><span>تاریخ پایان:</span></label>
+        ${renderJalaliPickerHTML('media-end', TODAY_ISO)}
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-muted font-bold">ژانرها:</span>
+          ${mediaTags.map(tg => `<label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border cursor-pointer" style="border-color:var(--border);"><input type="checkbox" class="view-genre-chk" value="${tg.name}"><span>${tg.name}</span></label>`).join('')}
+        </div>
+        <button type="button" id="add-media-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl">
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3" style="color:var(--brand-ink);">فیلم‌ها</h2>
+        <div class="space-y-2">
+          ${movies.map(m => `
+            <div class="p-3 rounded-xl surface-box text-xs space-y-1.5">
+              <div class="flex justify-between items-center">
+                <span class="font-bold">${m.title}</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="edit-dates" data-kind="media" data-id="${m.id}" class="p-1 rounded border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3 h-3"></i></button>
+                  <button type="button" data-action="toggle-watched" data-id="${m.id}" class="px-2.5 py-1 rounded-full font-bold" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--brand-bg);color:var(--brand-ink);'}">${m.watched ? 'دیده شده ✓' : 'دیده نشده'}</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[10px] text-muted">
+                ${m.startDate ? `<span>شروع: ${formatJalaliShort(m.startDate)}</span>` : ''}
+                ${m.endDate ? `<span>· پایان: ${formatJalaliShort(m.endDate)}</span>` : ''}
+                ${(m.genres || []).map(g => `<span class="px-1.5 rounded border" style="border-color:var(--border);">${g}</span>`).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+      <section class="pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3" style="color:var(--sky-ink);">سریال‌ها</h2>
+        <div class="space-y-2">
+          ${series.map(m => `
+            <div class="p-3 rounded-xl surface-box text-xs space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="font-bold">${m.title}</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="edit-dates" data-kind="media" data-id="${m.id}" class="p-1 rounded border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3 h-3"></i></button>
+                  <button type="button" data-action="toggle-watched" data-id="${m.id}" class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--card);border:1px solid var(--border);'}">${m.watched ? 'تمام شد ✓' : 'در حال تماشا'}</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between flex-wrap gap-1">
+                <div class="text-[10px] text-muted">
+                  ${m.startDate ? `شروع: ${formatJalaliShort(m.startDate)}` : ''} ${m.endDate ? `· پایان: ${formatJalaliShort(m.endDate)}` : ''}
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-action="media-season" data-id="${m.id}" data-delta="-1" class="px-1.5 rounded border" style="border-color:var(--border);">-</button>
+                  <span class="font-bold" style="color:var(--brand-ink);" dir="ltr">S${m.season}</span>
+                  <button type="button" data-action="media-season" data-id="${m.id}" data-delta="1" class="px-1.5 rounded" style="background:var(--brand-bg);color:var(--brand-ink);">+</button>
+                  <span class="mx-1">·</span>
+                  <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="-1" class="px-1.5 rounded border" style="border-color:var(--border);">-</button>
+                  <span class="font-bold" style="color:var(--sky-ink);" dir="ltr">E${m.episode}</span>
+                  <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="1" class="px-1.5 rounded" style="background:var(--sky-bg);color:var(--sky-ink);">+</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderBooksView() {
+  document.getElementById('view-title').textContent = 'لیست کتاب';
+  document.getElementById('view-subtitle').textContent = 'پیگیری صفحات خوانده‌شده، تاریخ شروع و پایان مطالعه';
+  const bookTags = getTagsByCat('media');
+
+  document.getElementById('app-view').innerHTML = `
+    <section class="pastel-card p-5 max-w-3xl">
+      <div class="space-y-2.5 mb-5 p-3.5 rounded-2xl surface-box">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <input id="book-title" type="text" placeholder="نام کتاب..." class="sm:col-span-4 px-3 py-2 rounded-xl border text-xs">
+          <input id="book-author" type="text" placeholder="نویسنده..." class="sm:col-span-3 px-3 py-2 rounded-xl border text-xs">
+          <select id="book-tag" class="sm:col-span-3 px-2 py-2 rounded-xl border text-xs">
+            ${bookTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
+          </select>
+          <input id="book-total" type="number" min="1" placeholder="کل صفحات" value="250" class="sm:col-span-2 px-2 py-2 rounded-xl border text-xs">
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-muted">شروع:</span>
+            ${renderJalaliPickerHTML('book-start', TODAY_ISO)}
+            <label class="flex items-center gap-1 cursor-pointer"><input id="book-has-end" type="checkbox" class="rounded"><span>پایان:</span></label>
+            ${renderJalaliPickerHTML('book-end', TODAY_ISO)}
+          </div>
+          <button type="button" id="add-book-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
+        </div>
+      </div>
+      <div class="space-y-3">
+        ${state.booksList.map(b => {
+          const pct = b.total > 0 ? Math.min(100, Math.round((b.page / b.total) * 100)) : 0;
+          return `
+            <div class="p-4 rounded-2xl surface-box space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-sm font-bold">${b.title}</span>
+                  <span class="text-xs text-muted mr-1">(${b.author || 'نامشخص'})</span>
+                  ${b.tag ? `<span class="mr-1.5 text-[10px] px-2 py-0.5 rounded-full border" style="border-color:var(--border);">${b.tag}</span>` : ''}
+                  <div class="text-[10px] text-muted mt-0.5">
+                    ${b.startDate ? `شروع: ${formatJalaliShort(b.startDate)}` : ''} ${b.endDate ? `· پایان: ${formatJalaliShort(b.endDate)}` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="edit-dates" data-kind="book" data-id="${b.id}" class="p-1.5 rounded-lg border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-action="toggle-book" data-id="${b.id}" class="px-3 py-1 rounded-full text-xs font-bold" style="${b.status === 'خوانده شده' ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--sky-bg);color:var(--sky-ink);'}">${b.status}</button>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--border);">
+                <div class="h-full rounded-full" style="width:${pct}%;background:var(--ok-ink);"></div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-1.5">
+                  <span>صفحه:</span>
+                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="-10" class="px-2 py-0.5 rounded border" style="border-color:var(--border);">-۱۰</button>
+                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="-1" class="px-2 py-0.5 rounded border" style="border-color:var(--border);">-۱</button>
+                  <input type="number" min="0" max="${b.total}" value="${b.page}" data-action="book-page-input" data-id="${b.id}" class="w-14 px-1.5 py-0.5 rounded border text-center font-bold">
+                  <span>از ${toPersianDigits(b.total)}</span>
+                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="1" class="px-2 py-0.5 rounded font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">+۱</button>
+                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="10" class="px-2 py-0.5 rounded font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">+۱۰</button>
+                </div>
+                <span class="font-extrabold" style="color:var(--ok-ink);">${toPersianDigits(pct)}٪</span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderLeisureView() {
+  document.getElementById('view-title').textContent = 'لیست تفریح';
+  document.getElementById('view-subtitle').textContent = 'برنامه‌های تفریح با تگ نوع و تاریخ اختیاری';
+  const lTags = getTagsByCat('leisure');
+
+  document.getElementById('app-view').innerHTML = `
+    <section class="pastel-card p-5 max-w-2xl">
+      <div class="space-y-2.5 mb-5 p-3.5 rounded-2xl surface-box">
+        <div class="flex flex-wrap gap-2">
+          <input id="leisure-title" type="text" placeholder="برنامه تفریح جدید..." class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border text-xs">
+          <select id="leisure-tag" class="px-2.5 py-2 rounded-xl border text-xs">
+            ${lTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <label class="flex items-center gap-1.5 cursor-pointer"><input id="leisure-has-date" type="checkbox" class="rounded"><span>تعیین تاریخ:</span></label>
+          ${renderJalaliPickerHTML('leisure-date', TODAY_ISO)}
+          <button type="button" id="add-leisure-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
+        </div>
+      </div>
+      <div class="space-y-2">
+        ${state.leisureList.map(l => {
+          const st = l.status || (l.done ? 'done' : 'pending');
+          return `
+            <div class="flex items-center justify-between p-3 rounded-2xl surface-box ${st !== 'pending' ? 'opacity-70' : ''}">
+              <div class="flex items-center gap-2.5 flex-1 flex-wrap">
+                <span class="text-sm font-semibold ${st !== 'pending' ? 'line-through' : ''}">${l.title}</span>
+                ${l.tag ? `<span class="text-[10px] px-2 py-0.5 rounded-full" style="background:var(--sky-bg);color:var(--sky-ink);">${l.tag}</span>` : ''}
+                ${l.date ? `<span class="text-[10px] px-2 py-0.5 rounded-full border text-muted" style="border-color:var(--border);">${formatJalaliShort(l.date)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-action="leisure-status" data-id="${l.id}" data-status="${st === 'done' ? 'pending' : 'done'}" class="p-1.5 rounded-lg" style="${st === 'done' ? 'background:#2E7D5B;color:#FFFFFF;' : 'background:var(--ok-bg);color:var(--ok-ink);'}"><i data-lucide="check" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-action="leisure-status" data-id="${l.id}" data-status="${st === 'canceled' ? 'pending' : 'canceled'}" class="p-1.5 rounded-lg" style="${st === 'canceled' ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-action="delete-leisure" data-id="${l.id}" class="text-muted p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderHabitsManagerView() {
+  document.getElementById('view-title').textContent = 'لیست هبیت‌ها';
+  document.getElementById('view-subtitle').textContent = 'ساخت، انتخاب آیکن و توقف موقت عادت‌ها';
+
+  document.getElementById('app-view').innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 max-w-4xl">
+      <section class="lg:col-span-5 pastel-card p-5 space-y-3 h-fit">
+        <h2 class="font-extrabold text-sm" style="color:var(--brand-ink);">عادت جدید</h2>
+        <input id="new-habit-input" type="text" placeholder="نام عادت..." class="w-full px-3 py-2 rounded-xl border text-xs">
+        <select id="new-habit-type" class="w-full px-3 py-2 rounded-xl border text-xs">
+          <option value="simple">ساده (فقط تیک)</option>
+          <option value="timed">زمان‌دار (ثبت دقیقه)</option>
+          <option value="count">تعدادی (ثبت عدد)</option>
+        </select>
+        <div>
+          <div class="text-xs font-bold text-muted mb-1.5">انتخاب آیکن:</div>
+          <div class="grid grid-cols-5 gap-1.5" id="habit-icon-picker">
+            ${HABIT_ICONS.map((ic, idx) => `
+              <button type="button" data-action="pick-habit-icon" data-icon="${ic}" class="p-2 rounded-xl border flex items-center justify-center" style="${idx === 0 ? 'background:var(--brand-bg);border-color:var(--brand-solid);color:var(--brand-ink);' : 'border-color:var(--border);color:var(--muted);'}">
+                <i data-lucide="${ic}" class="w-4 h-4"></i>
+              </button>
+            `).join('')}
+          </div>
+          <input id="selected-habit-icon" type="hidden" value="${HABIT_ICONS[0]}">
+        </div>
+        <button type="button" id="add-habit-btn" class="w-full py-2.5 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن عادت</button>
+      </section>
+
+      <section class="lg:col-span-7 pastel-card p-5">
+        <h2 class="font-extrabold text-sm mb-3">هبیت‌های ثبت‌شده (${toPersianDigits(state.habits.length)})</h2>
+        <div class="space-y-2.5">
+          ${state.habits.map(h => `
+            <div class="p-3 rounded-2xl surface-box flex items-center justify-between gap-2 ${h.paused ? 'opacity-60' : ''}">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl flex items-center justify-center" style="background:var(--ok-bg);color:var(--ok-ink);"><i data-lucide="${h.icon || 'sparkles'}" class="w-4 h-4"></i></span>
+                <div>
+                  <div class="text-xs font-bold">${h.name}</div>
+                  <div class="text-[10px] text-muted">${h.type === 'timed' ? 'زمان‌دار' : h.type === 'count' ? 'تعدادی' : 'ساده'} ${h.paused ? '· متوقف‌شده' : ''}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-action="pause-habit" data-id="${h.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold" style="${h.paused ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--warn-bg);color:var(--warn-ink);'}">${h.paused ? 'فعال‌سازی' : 'توقف'}</button>
+                <button type="button" data-action="delete-habit" data-id="${h.id}" class="p-1.5 rounded-lg text-muted"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+/* ================= 8. MAIN RENDER & BINDINGS ================= */
+function renderApp() {
+  applyTheme(state.theme || 'dark');
+  destroyCharts();
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === state.activeView));
+  document.getElementById('sidebar-user-label').textContent = state.user.loggedIn ? state.user.email : 'حساب شخصی';
+  document.getElementById('login-btn-label').textContent = state.user.loggedIn ? 'وارد شده' : 'ورود یک‌باره';
+
+  renderPinnedGoals(state.activeView);
+
+  if (state.activeView === 'daily') renderDailyView();
+  else if (state.activeView === 'weekly') renderWeeklyView();
+  else if (state.activeView === 'monthly') renderRollingMonthlyView();
+  else if (state.activeView === 'seasonal') renderSeasonalView();
+  else if (state.activeView === 'yearly') renderYearlyView();
+  else if (state.activeView === 'projects') renderProjectsGoalsView();
+  else if (state.activeView === 'shopping') renderShoppingView();
+  else if (state.activeView === 'movies') renderMoviesView();
+  else if (state.activeView === 'books') renderBooksView();
+  else if (state.activeView === 'leisure') renderLeisureView();
+  else if (state.activeView === 'habits') renderHabitsManagerView();
+
+  if (window.lucide) lucide.createIcons();
+  bindDynamicInputs();
+  saveState();
+}
+
+function bindDynamicInputs() {
+  const prevBtn = document.getElementById('prev-day-btn');
+  const nextBtn = document.getElementById('next-day-btn');
+  if (prevBtn) prevBtn.onclick = () => { state.selectedDate = addDaysISO(state.selectedDate, -1); renderApp(); };
+  if (nextBtn) nextBtn.onclick = () => { state.selectedDate = addDaysISO(state.selectedDate, 1); renderApp(); };
+
+  const addTaskBtn = document.getElementById('add-task-btn');
+  if (addTaskBtn) addTaskBtn.onclick = () => {
+    const title = document.getElementById('new-task-title').value.trim();
+    if (!title) return showToast('عنوان کار را بنویسید');
+    const type = document.getElementById('new-task-type').value;
+    const priority = document.getElementById('new-task-prio').value;
+    const deadline = readJalaliPickerISO('new-task-dl');
+    state.tasks.unshift({ id: uid(), title, date: state.selectedDate, deadline, type, priority, status: 'pending', durationMinutes: 0, projectId: '', isExam: type === 'امتحان' });
+    renderApp(); showToast('کار جدید اضافه شد');
+  };
+
+  const addMonthlyExamBtn = document.getElementById('add-monthly-exam-btn');
+  if (addMonthlyExamBtn) addMonthlyExamBtn.onclick = () => {
+    const title = document.getElementById('monthly-exam-title').value.trim();
+    if (!title) return showToast('عنوان امتحان را بنویسید');
+    const dateISO = readJalaliPickerISO('m-exam-date');
+    state.tasks.unshift({ id: uid(), title, date: dateISO, deadline: dateISO, type: 'امتحان', priority: 'بالا', status: 'pending', durationMinutes: 0, projectId: '', isExam: true });
+    renderApp(); showToast('امتحان ثبت شد');
+  };
+
+  const journalEl = document.getElementById('journal-textarea');
+  if (journalEl) journalEl.oninput = (e) => { getDailyMeta(state.selectedDate).journal = e.target.value; saveState(); };
+
+  const photoInput = document.getElementById('journal-photo-input');
+  if (photoInput) photoInput.onchange = (e) => {
+    Array.from(e.target.files || []).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = (ev) => { const meta = getDailyMeta(state.selectedDate); meta.photos = meta.photos || []; meta.photos.push(ev.target.result); renderApp(); };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const tempSlider = document.getElementById('temp-slider');
+  if (tempSlider) tempSlider.oninput = (e) => {
+    const val = Number(e.target.value);
+    getDailyMeta(state.selectedDate).temp = val;
+    document.getElementById('temp-val-label').textContent = `${toPersianDigits(val)}°C`;
+    saveState();
+  };
+
+  document.querySelectorAll('[data-action="habit-val"]').forEach(inp => {
+    inp.onchange = (e) => {
+      const iso = state.selectedDate;
+      if (!state.habitLogs[iso]) state.habitLogs[iso] = {};
+      const cur = getHabitEntry(iso, inp.dataset.hid);
+      cur.val = Math.max(0, Number(e.target.value || 0));
+      if (cur.val > 0) cur.done = true;
+      state.habitLogs[iso][inp.dataset.hid] = cur;
+      saveState();
+    };
+  });
+
+  document.querySelectorAll('[data-action="book-page-input"]').forEach(inp => {
+    inp.onchange = (e) => {
+      const b = state.booksList.find(x => x.id === inp.dataset.id);
+      if (b) {
+        b.page = Math.max(0, Math.min(b.total, Number(e.target.value || 0)));
+        if (b.page >= b.total) { b.status = 'خوانده شده'; if (!b.endDate) b.endDate = TODAY_ISO; }
+        renderApp();
+      }
+    };
+  });
+
+  const addHabitBtn = document.getElementById('add-habit-btn');
+  if (addHabitBtn) addHabitBtn.onclick = () => {
+    const name = document.getElementById('new-habit-input').value.trim();
+    const type = document.getElementById('new-habit-type').value;
+    const icon = document.getElementById('selected-habit-icon').value || 'sparkles';
+    if (!name) return showToast('نام عادت را وارد کنید');
+    state.habits.push({ id: uid(), name, icon, type, paused: false });
+    renderApp();
+  };
+
+  const addExpBtn = document.getElementById('add-exp-btn');
+  if (addExpBtn) addExpBtn.onclick = () => {
+    const title = document.getElementById('exp-title').value.trim();
+    const amount = Number(document.getElementById('exp-amount').value);
+    const category = document.getElementById('exp-cat').value;
+    if (!title || !amount) return showToast('عنوان و مبلغ را وارد کنید');
+    state.expenses.unshift({ id: uid(), date: state.selectedDate, title, amount, category });
+    renderApp();
+  };
+
+  const dailyAddGenreBtn = document.getElementById('daily-add-genre-btn');
+  if (dailyAddGenreBtn) dailyAddGenreBtn.onclick = () => {
+    const g = document.getElementById('daily-genre-select').value;
+    state.dailySelectedGenres = state.dailySelectedGenres || [];
+    if (state.dailySelectedGenres.length >= 3) return showToast('حداکثر ۳ ژانر قابل انتخاب است');
+    if (!state.dailySelectedGenres.includes(g)) { state.dailySelectedGenres.push(g); renderApp(); }
+  };
+
+  const dailyAddMediaBtn = document.getElementById('daily-add-media-btn');
+  if (dailyAddMediaBtn) dailyAddMediaBtn.onclick = () => {
+    const title = document.getElementById('daily-media-title').value.trim();
+    const type = document.getElementById('daily-media-type').value;
+    if (!title) return;
+    if (type === 'کتاب') {
+      state.booksList.unshift({ id: uid(), title, author: '', tag: 'رمان', status: 'در حال مطالعه', page: 0, total: 200, startDate: state.selectedDate, endDate: '' });
+    } else {
+      state.media.unshift({ id: uid(), title, type, season: 1, episode: 1, genres: [...(state.dailySelectedGenres || [])], watched: false, startDate: state.selectedDate, endDate: '' });
+    }
+    state.dailySelectedGenres = [];
+    renderApp();
+  };
+
+  const dailyAddLeisureBtn = document.getElementById('daily-add-leisure-btn');
+  if (dailyAddLeisureBtn) dailyAddLeisureBtn.onclick = () => {
+    const title = document.getElementById('daily-leisure-title').value.trim();
+    const tag = document.getElementById('daily-leisure-tag').value;
+    if (!title) return;
+    state.leisureList.unshift({ id: uid(), title, tag, status: 'pending', done: false, date: state.selectedDate });
+    renderApp();
+  };
+
+  const addMediaBtn = document.getElementById('add-media-btn');
+  if (addMediaBtn) addMediaBtn.onclick = () => {
+    const title = document.getElementById('media-title').value.trim();
+    const type = document.getElementById('media-type').value;
+    const startDate = readJalaliPickerISO('media-start');
+    const endDate = document.getElementById('media-has-end').checked ? readJalaliPickerISO('media-end') : '';
+    const genres = Array.from(document.querySelectorAll('.view-genre-chk:checked')).map(c => c.value).slice(0, 3);
+    if (!title) return;
+    state.media.unshift({ id: uid(), title, type, season: 1, episode: 1, genres, watched: !!endDate, startDate, endDate });
+    renderApp();
+  };
+
+  const addGoalBtn = document.getElementById('add-goal-btn');
+  if (addGoalBtn) addGoalBtn.onclick = () => {
+    const text = document.getElementById('new-goal-text').value.trim();
+    const horizon = document.getElementById('new-goal-horizon').value;
+    const color = document.getElementById('new-goal-color').value;
+    if (!text) return;
+    state.goals.push({ id: uid(), text, horizon, color, done: false });
+    renderApp();
+  };
+
+  const addProjBtn = document.getElementById('add-proj-btn');
+  if (addProjBtn) addProjBtn.onclick = () => {
+    const title = document.getElementById('new-proj-title').value.trim();
+    const tag = document.getElementById('new-proj-tag').value;
+    const deadline = readJalaliPickerISO('new-proj-dl');
+    if (!title) return;
+    state.projects.push({ id: uid(), title, tag, deadline, sections: [] });
+    renderApp();
+  };
+
+  const addTagBtn = document.getElementById('add-tag-btn');
+  if (addTagBtn) addTagBtn.onclick = () => {
+    const name = document.getElementById('new-tag-name').value.trim();
+    const category = document.getElementById('new-tag-cat').value;
+    const color = document.getElementById('new-tag-color').value;
+    if (!name) return;
+    state.tags.push({ id: uid(), name, category, color });
+    renderApp();
+  };
+
+  const addShopBtn = document.getElementById('add-shop-btn');
+  if (addShopBtn) addShopBtn.onclick = () => {
+    const title = document.getElementById('shop-title').value.trim();
+    const tag = document.getElementById('shop-tag').value;
+    const date = document.getElementById('shop-has-date').checked ? readJalaliPickerISO('shop-date') : '';
+    if (!title) return;
+    state.shoppingList.unshift({ id: uid(), title, tag, date, done: false });
+    renderApp();
+  };
+
+  const addBookBtn = document.getElementById('add-book-btn');
+  if (addBookBtn) addBookBtn.onclick = () => {
+    const title = document.getElementById('book-title').value.trim();
+    const author = document.getElementById('book-author').value.trim();
+    const tag = document.getElementById('book-tag').value;
+    const total = Math.max(1, Number(document.getElementById('book-total').value || 200));
+    const startDate = readJalaliPickerISO('book-start');
+    const endDate = document.getElementById('book-has-end').checked ? readJalaliPickerISO('book-end') : '';
+    if (!title) return;
+    state.booksList.unshift({ id: uid(), title, author, tag, status: endDate ? 'خوانده شده' : 'در حال مطالعه', page: endDate ? total : 0, total, startDate, endDate });
+    renderApp();
+  };
+
+  const addLeisureBtn = document.getElementById('add-leisure-btn');
+  if (addLeisureBtn) addLeisureBtn.onclick = () => {
+    const title = document.getElementById('leisure-title').value.trim();
+    const tag = document.getElementById('leisure-tag').value;
+    const date = document.getElementById('leisure-has-date').checked ? readJalaliPickerISO('leisure-date') : '';
+    if (!title) return;
+    state.leisureList.unshift({ id: uid(), title, tag, status: 'pending', done: false, date });
+    renderApp();
+  };
+}
+
+let activeDurTarget = { kind: 'task', id: '', pid: '', sid: '' };
+let activeEditTaskId = '';
+let activeDatesTarget = { kind: 'media', id: '' };
+
+document.addEventListener('click', (e) => {
+  const navBtn = e.target.closest('.nav-btn');
+  if (navBtn && navBtn.dataset.view) { state.activeView = navBtn.dataset.view; renderApp(); return; }
+
+  const actEl = e.target.closest('[data-action]');
+  if (!actEl) return;
+  const act = actEl.dataset.action;
+
+  if (act === 'goto-view') { state.activeView = actEl.dataset.view; renderApp(); }
+  else if (act === 'remove-daily-genre') { state.dailySelectedGenres.splice(Number(actEl.dataset.idx), 1); renderApp(); }
+  else if (act === 'toggle-goal') { const g = state.goals.find(x => x.id === actEl.dataset.id); if (g) { g.done = !g.done; renderApp(); } }
+  else if (act === 'delete-goal') { state.goals = state.goals.filter(x => x.id !== actEl.dataset.id); renderApp(); }
+  else if (act === 'move-goal') {
+    const idx = state.goals.findIndex(x => x.id === actEl.dataset.id);
+    const dir = Number(actEl.dataset.dir);
+    if (idx < 0) return;
+    const sameH = state.goals.map((g, i) => ({ g, i })).filter(x => x.g.horizon === state.goals[idx].horizon);
+    const pos = sameH.findIndex(x => x.i === idx);
+    const target = sameH[pos + dir];
+    if (target) { const tmp = state.goals[idx]; state.goals[idx] = state.goals[target.i]; state.goals[target.i] = tmp; renderApp(); }
+  }
+  else if (act === 'task-status') { const t = state.tasks.find(x => x.id === actEl.dataset.id); if (t) { t.status = actEl.dataset.status; renderApp(); } }
+  else if (act === 'postpone-task') { const t = state.tasks.find(x => x.id === actEl.dataset.id); if (t) { t.date = addDaysISO(t.date, 1); t.status = 'postponed'; renderApp(); showToast('کار به فردا منتقل شد'); } }
+  else if (act === 'delete-task') { state.tasks = state.tasks.filter(x => x.id !== actEl.dataset.id); renderApp(); }
+  else if (act === 'open-duration') {
+    const t = state.tasks.find(x => x.id === actEl.dataset.id);
+    if (!t) return;
+    activeDurTarget = { kind: 'task', id: t.id, pid: '', sid: '' };
+    const total = Number(t.durationMinutes || 0);
+    document.getElementById('dur-task-label').textContent = t.title;
+    document.getElementById('dur-hr-input').value = Math.floor(total / 60);
+    document.getElementById('dur-min-input').value = total % 60;
+    document.getElementById('duration-modal').classList.remove('hidden');
+  }
+  else if (act === 'open-sec-duration') {
+    const p = state.projects.find(x => x.id === actEl.dataset.pid);
+    const s = p && p.sections.find(x => x.id === actEl.dataset.sid);
+    if (!s) return;
+    activeDurTarget = { kind: 'sec', id: '', pid: p.id, sid: s.id };
+    const total = Number(s.durationMinutes || 0);
+    document.getElementById('dur-task-label').textContent = `${p.title} — ${s.name}`;
+    document.getElementById('dur-hr-input').value = Math.floor(total / 60);
+    document.getElementById('dur-min-input').value = total % 60;
+    document.getElementById('duration-modal').classList.remove('hidden');
+  }
+  else if (act === 'open-focus') { openFocusModal(actEl.dataset.id || '', actEl.dataset.pid || '', actEl.dataset.sid || '', actEl.dataset.title); }
+  else if (act === 'edit-task') {
+    activeEditTaskId = actEl.dataset.id;
+    const t = state.tasks.find(x => x.id === activeEditTaskId);
+    if (!t) return;
+    document.getElementById('et-title').value = t.title;
+    document.getElementById('et-type').innerHTML = getTagsByCat('task').map(tg => `<option value="${tg.name}" ${tg.name === t.type ? 'selected' : ''}>${tg.name}</option>`).join('');
+    document.getElementById('et-prio').value = t.priority;
+    document.getElementById('et-status').value = t.status;
+    document.getElementById('et-mins').value = Number(t.durationMinutes || 0);
+    document.getElementById('et-deadline-picker').innerHTML = renderJalaliPickerHTML('et-dl', t.deadline || t.date);
+    document.getElementById('edit-task-modal').classList.remove('hidden');
+  }
+  else if (act === 'edit-dates') {
+    activeDatesTarget = { kind: actEl.dataset.kind, id: actEl.dataset.id };
+    const item = actEl.dataset.kind === 'media'
+      ? state.media.find(x => x.id === actEl.dataset.id)
+      : state.booksList.find(x => x.id === actEl.dataset.id);
+    if (!item) return;
+    document.getElementById('dm-item-title').textContent = item.title;
+    document.getElementById('dm-start-picker').innerHTML = renderJalaliPickerHTML('dm-start', item.startDate || TODAY_ISO);
+    document.getElementById('dm-has-end').checked = !!item.endDate;
+    document.getElementById('dm-end-picker').innerHTML = renderJalaliPickerHTML('dm-end', item.endDate || TODAY_ISO);
+    document.getElementById('dates-modal').classList.remove('hidden');
+  }
+  else if (act === 'set-weather') { getDailyMeta(state.selectedDate).weather = actEl.dataset.val; renderApp(); }
+  else if (act === 'set-mood') { getDailyMeta(state.selectedDate).mood = actEl.dataset.val; renderApp(); }
+  else if (act === 'toggle-habit') {
+    const iso = state.selectedDate;
+    if (!state.habitLogs[iso]) state.habitLogs[iso] = {};
+    const cur = getHabitEntry(iso, actEl.dataset.hid);
+    cur.done = !cur.done;
+    state.habitLogs[iso][actEl.dataset.hid] = cur;
+    renderApp();
+  }
+  else if (act === 'toggle-habit-day') {
+    const iso = actEl.dataset.iso;
+    if (!state.habitLogs[iso]) state.habitLogs[iso] = {};
+    const cur = getHabitEntry(iso, actEl.dataset.hid);
+    cur.done = !cur.done;
+    state.habitLogs[iso][actEl.dataset.hid] = cur;
+    renderApp();
+  }
+  else if (act === 'pick-habit-icon') {
+    document.getElementById('selected-habit-icon').value = actEl.dataset.icon;
+    document.querySelectorAll('#habit-icon-picker button').forEach(b => {
+      if (b.dataset.icon === actEl.dataset.icon) {
+        b.style.background = 'var(--brand-bg)'; b.style.borderColor = 'var(--brand-solid)'; b.style.color = 'var(--brand-ink)';
+      } else {
+        b.style.background = 'transparent'; b.style.borderColor = 'var(--border)'; b.style.color = 'var(--muted)';
+      }
+    });
+  }
+  else if (act === 'pause-habit') { const h = state.habits.find(x => x.id === actEl.dataset.id); if (h) { h.paused = !h.paused; renderApp(); } }
+  else if (act === 'delete-habit') { state.habits = state.habits.filter(x => x.id !== actEl.dataset.id); renderApp(); }
+  else if (act === 'media-ep') { const m = state.media.find(x => x.id === actEl.dataset.id); if (m) { m.episode = Math.max(1, m.episode + Number(actEl.dataset.delta || 1)); renderApp(); } }
+  else if (act === 'media-season') { const m = state.media.find(x => x.id === actEl.dataset.id); if (m) { m.season = Math.max(1, m.season + Number(actEl.dataset.delta || 1)); renderApp(); } }
+  else if (act === 'toggle-watched') {
+    const m = state.media.find(x => x.id === actEl.dataset.id);
+    if (m) { m.watched = !m.watched; if (m.watched && !m.endDate) m.endDate = TODAY_ISO; renderApp(); }
+  }
+  else if (act === 'toggle-watched-daily') {
+    const m = state.media.find(x => x.id === actEl.dataset.id);
+    if (m) { m.watched = !m.watched; m.endDate = m.watched ? state.selectedDate : ''; renderApp(); }
+  }
+  else if (act === 'toggle-book-daily') {
+    const b = state.booksList.find(x => x.id === actEl.dataset.id);
+    if (b) {
+      b.status = b.status === 'خوانده شده' ? 'در حال مطالعه' : 'خوانده شده';
+      b.endDate = b.status === 'خوانده شده' ? state.selectedDate : '';
+      if (b.status === 'خوانده شده') b.page = b.total;
+      renderApp();
+    }
+  }
+  else if (act === 'toggle-proj-sec') { const p = state.projects.find(x => x.id === actEl.dataset.pid); const s = p && p.sections.find(x => x.id === actEl.dataset.sid); if (s) { s.done = !s.done; renderApp(); } }
+  else if (act === 'add-proj-sec') {
+    const pid = actEl.dataset.pid;
+    const inp = document.querySelector(`[data-proj-sec-input="${pid}"]`);
+    const name = inp && inp.value.trim();
+    if (!name) return;
+    const deadline = readJalaliPickerISO(`sec-dl-${pid}`);
+    const p = state.projects.find(x => x.id === pid);
+    if (p) { p.sections.push({ id: uid(), name, done: false, date: TODAY_ISO, deadline, durationMinutes: 0 }); renderApp(); }
+  }
+  else if (act === 'delete-tag') { state.tags = state.tags.filter(x => x.id !== actEl.dataset.id); renderApp(); }
+  else if (act === 'toggle-shop') { const s = state.shoppingList.find(x => x.id === actEl.dataset.id); if (s) { s.done = !s.done; if (s.done && !s.date) s.date = TODAY_ISO; renderApp(); } }
+  else if (act === 'delete-shop') { state.shoppingList = state.shoppingList.filter(x => x.id !== actEl.dataset.id); renderApp(); }
+  else if (act === 'toggle-book') { const b = state.booksList.find(x => x.id === actEl.dataset.id); if (b) { b.status = b.status === 'خوانده شده' ? 'در حال مطالعه' : 'خوانده شده'; if (b.status === 'خوانده شده') { b.page = b.total; if (!b.endDate) b.endDate = TODAY_ISO; } renderApp(); } }
+  else if (act === 'book-page-step') {
+    const b = state.booksList.find(x => x.id === actEl.dataset.id);
+    if (b) { b.page = Math.max(0, Math.min(b.total, b.page + Number(actEl.dataset.delta))); if (b.page >= b.total) { b.status = 'خوانده شده'; if (!b.endDate) b.endDate = TODAY_ISO; } renderApp(); }
+  }
+  else if (act === 'leisure-status') {
+    const l = state.leisureList.find(x => x.id === actEl.dataset.id);
+    if (l) { l.status = actEl.dataset.status; l.done = l.status === 'done'; if (l.done && !l.date) l.date = state.selectedDate; renderApp(); }
+  }
+  else if (act === 'delete-leisure') { state.leisureList = state.leisureList.filter(x => x.id !== actEl.dataset.id); renderApp(); }
+  else if (act === 'open-day') { state.selectedDate = actEl.dataset.iso; state.activeView = 'daily'; renderApp(); }
+  else if (act === 'open-month') { state.selectedDate = jalaliToISO(state.selectedYear, Number(actEl.dataset.jm), 1); state.activeView = 'weekly'; renderApp(); }
+  else if (act === 'set-season') { state.selectedSeason = Number(actEl.dataset.idx); renderApp(); }
+  else if (act === 'preview-photo') { document.getElementById('photo-modal-img').src = actEl.dataset.src; document.getElementById('photo-modal').classList.remove('hidden'); }
+  else if (act === 'delete-photo') { const meta = getDailyMeta(state.selectedDate); meta.photos.splice(Number(actEl.dataset.idx), 1); renderApp(); }
+});
+
+/* Theme Toggle Bindings */
+const toggleTheme = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; renderApp(); };
+document.getElementById('theme-toggle-btn').onclick = toggleTheme;
+document.getElementById('theme-toggle-btn-mob').onclick = toggleTheme;
+
+/* Static Bindings */
+document.getElementById('jump-today-btn').onclick = () => { state.selectedDate = TODAY_ISO; state.activeView = 'daily'; renderApp(); };
+document.getElementById('pomo-toggle-btn').onclick = togglePomo;
+document.getElementById('pomo-reset-btn').onclick = resetPomo;
+document.getElementById('pomo-log-btn').onclick = () => logPomoTimeToTask(false);
+document.getElementById('mobile-pomo-pill').onclick = togglePomo;
+document.getElementById('pomo-focus-only-chk').onchange = (e) => { pomo.focusOnly = e.target.checked; updatePomoUI(); };
+
+document.getElementById('mode-pomo-btn').onclick = () => { pomo.mode = 'pomo'; resetPomo(); };
+document.getElementById('mode-timer-btn').onclick = () => { pomo.mode = 'timer'; resetPomo(); };
+document.getElementById('pomo-mins-input').onchange = (e) => {
+  pomo.configuredMins = Math.max(1, Math.min(180, Number(e.target.value || 25)));
+  if (pomo.mode === 'pomo' && !pomo.running) { pomo.seconds = pomo.configuredMins * 60; updatePomoUI(); }
+};
+
+document.getElementById('close-duration-modal').onclick = () => document.getElementById('duration-modal').classList.add('hidden');
+document.getElementById('dur-hr-minus').onclick = () => { const el = document.getElementById('dur-hr-input'); el.value = Math.max(0, Number(el.value) - 1); };
+document.getElementById('dur-hr-plus').onclick = () => { const el = document.getElementById('dur-hr-input'); el.value = Math.min(24, Number(el.value) + 1); };
+document.getElementById('dur-min-minus').onclick = () => { const el = document.getElementById('dur-min-input'); el.value = Math.max(0, Number(el.value) - 5); };
+document.getElementById('dur-min-plus').onclick = () => { const el = document.getElementById('dur-min-input'); el.value = Math.min(59, Number(el.value) + 5); };
+document.getElementById('save-duration-btn').onclick = () => {
+  const totalMins = Number(document.getElementById('dur-hr-input').value || 0) * 60 + Number(document.getElementById('dur-min-input').value || 0);
+  if (activeDurTarget.kind === 'sec') {
+    const p = state.projects.find(x => x.id === activeDurTarget.pid);
+    const s = p && p.sections.find(x => x.id === activeDurTarget.sid);
+    if (s) s.durationMinutes = totalMins;
+  } else {
+    const t = state.tasks.find(x => x.id === activeDurTarget.id);
+    if (t) t.durationMinutes = totalMins;
+  }
+  document.getElementById('duration-modal').classList.add('hidden');
+  renderApp();
+  showToast('مدت زمان ذخیره شد');
+};
+
+document.getElementById('close-focus-modal').onclick = () => document.getElementById('focus-modal').classList.add('hidden');
+document.getElementById('fm-mode-pomo').onclick = () => { pomo.mode = 'pomo'; syncFocusModalModeUI(); };
+document.getElementById('fm-mode-timer').onclick = () => { pomo.mode = 'timer'; syncFocusModalModeUI(); };
+document.getElementById('fm-start-btn').onclick = () => {
+  pomo.configuredMins = Math.max(1, Math.min(180, Number(document.getElementById('fm-mins-input').value || 25)));
+  document.getElementById('pomo-mins-input').value = pomo.configuredMins;
+  pomo.focusOnly = false;
+  resetPomo();
+  pomo.taskId = pendingFocus.taskId;
+  pomo.projId = pendingFocus.projId;
+  pomo.secId = pendingFocus.secId;
+  pomo.taskTitle = pendingFocus.title;
+  document.getElementById('focus-modal').classList.add('hidden');
+  togglePomo();
+};
+
+document.getElementById('close-edit-task-modal').onclick = () => document.getElementById('edit-task-modal').classList.add('hidden');
+document.getElementById('save-edit-task-btn').onclick = () => {
+  const t = state.tasks.find(x => x.id === activeEditTaskId);
+  if (t) {
+    t.title = document.getElementById('et-title').value.trim() || t.title;
+    t.type = document.getElementById('et-type').value;
+    t.isExam = t.type === 'امتحان';
+    t.priority = document.getElementById('et-prio').value;
+    t.status = document.getElementById('et-status').value;
+    t.durationMinutes = Math.max(0, Number(document.getElementById('et-mins').value || 0));
+    t.deadline = readJalaliPickerISO('et-dl');
+    document.getElementById('edit-task-modal').classList.add('hidden');
+    renderApp();
+    showToast('تغییرات ذخیره شد');
+  }
+};
+
+document.getElementById('close-dates-modal').onclick = () => document.getElementById('dates-modal').classList.add('hidden');
+document.getElementById('save-dates-btn').onclick = () => {
+  const item = activeDatesTarget.kind === 'media'
+    ? state.media.find(x => x.id === activeDatesTarget.id)
+    : state.booksList.find(x => x.id === activeDatesTarget.id);
+  if (item) {
+    item.startDate = readJalaliPickerISO('dm-start');
+    item.endDate = document.getElementById('dm-has-end').checked ? readJalaliPickerISO('dm-end') : '';
+    document.getElementById('dates-modal').classList.add('hidden');
+    renderApp();
+    showToast('تاریخ‌ها به‌روزرسانی شد');
+  }
+};
+
+document.getElementById('open-login-btn').onclick = () => { document.getElementById('login-email-input').value = state.user.email || ''; document.getElementById('login-modal').classList.remove('hidden'); };
+document.getElementById('close-login-modal').onclick = () => document.getElementById('login-modal').classList.add('hidden');
+document.getElementById('save-login-btn').onclick = () => {
+  const email = document.getElementById('login-email-input').value.trim();
+  if (!email) return showToast('ایمیل را وارد کنید');
+  state.user = { email, loggedIn: true };
+  document.getElementById('login-modal').classList.add('hidden');
+  renderApp();
+  showToast('نشست یک‌باره ذخیره شد');
+};
+document.getElementById('logout-btn').onclick = () => { state.user = { email: '', loggedIn: false }; document.getElementById('login-modal').classList.add('hidden'); renderApp(); showToast('خارج شدید'); };
+
+const openSettings = () => {
+  document.getElementById('sb-url-input').value = state.supabase.url || '';
+  document.getElementById('sb-key-input').value = state.supabase.key || '';
+  document.getElementById('settings-modal').classList.remove('hidden');
+};
+document.getElementById('open-settings-btn').onclick = openSettings;
+document.getElementById('open-settings-btn-mob').onclick = openSettings;
+document.getElementById('close-settings-modal').onclick = () => document.getElementById('settings-modal').classList.add('hidden');
+document.getElementById('close-photo-modal').onclick = () => document.getElementById('photo-modal').classList.add('hidden');
+
+document.getElementById('save-sb-btn').onclick = () => {
+  state.supabase.url = document.getElementById('sb-url-input').value.trim();
+  state.supabase.key = document.getElementById('sb-key-input').value.trim();
+  saveState();
+  document.getElementById('settings-modal').classList.add('hidden');
+  showToast('تنظیمات Supabase ذخیره شد');
+};
+
+document.getElementById('export-json-btn').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `pastel-planner-backup-${TODAY_ISO}.json`;
+  a.click();
+  showToast('فایل پشتیبان دانلود شد');
+};
+
+document.getElementById('import-json-input').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (parsed && parsed.tasks) {
+        state = { ...buildInitialState(), ...parsed };
+        renderApp();
+        document.getElementById('settings-modal').classList.add('hidden');
+        showToast('اطلاعات بازیابی شد');
+      }
+    } catch (err) { showToast('فایل معتبر نیست'); }
+  };
+  reader.readAsText(file);
+};
+
+window.addEventListener('DOMContentLoaded', () => { updatePomoUI(); renderApp(); });
+</script>
+</body>
+</html>
