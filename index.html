@@ -743,7 +743,7 @@ const MOOD_LIST = [
 ];
 
 const TODAY_ISO = dateToISO(new Date());
-const STORAGE_KEY = 'pastel_planner_v7_state';
+const STORAGE_KEY = 'pastel_planner_v8_state';
 
 function buildInitialState() {
   const tomorrow = addDaysISO(TODAY_ISO, 1);
@@ -779,81 +779,17 @@ function buildInitialState() {
       { id: 'tg14', name: 'رمان', category: 'media', color: '#F4A6C1' },
       { id: 'tg15', name: 'کافه و بیرون', category: 'leisure', color: '#7AC4F0' }
     ],
-    projects: [
-      {
-        id: 'p1', title: 'پروژه درس مهندسی نرم‌افزار', tag: 'مهندسی نرم‌افزار', deadline: in6Days,
-        sections: [
-          { id: 's1', name: 'تحلیل نیازمندی‌ها', done: true, date: yesterday, deadline: yesterday, durationMinutes: 60 },
-          { id: 's2', name: 'طراحی دیتابیس', done: true, date: TODAY_ISO, deadline: TODAY_ISO, durationMinutes: 90 },
-          { id: 's3', name: 'پیاده‌سازی نسخه اولیه', done: false, date: TODAY_ISO, deadline: tomorrow, durationMinutes: 45 }
-        ]
-      },
-      {
-        id: 'p2', title: 'سمینار هوش مصنوعی', tag: 'هوش مصنوعی', deadline: in6Days,
-        sections: [
-          { id: 's4', name: 'جمع‌آوری مقالات', done: true, date: twoDaysAgo, deadline: yesterday, durationMinutes: 50 },
-          { id: 's5', name: 'آماده‌سازی اسلایدها', done: false, date: TODAY_ISO, deadline: in3Days, durationMinutes: 20 }
-        ]
-      },
-      {
-        id: 'p3', title: 'آزمایشگاه پایگاه داده', tag: 'مهندسی نرم‌افزار', deadline: TODAY_ISO,
-        sections: [
-          { id: 's6', name: 'کوئری‌های تمرینی', done: true, date: twoDaysAgo, deadline: yesterday, durationMinutes: 40 },
-          { id: 's7', name: 'گزارش نهایی', done: true, date: yesterday, deadline: yesterday, durationMinutes: 35 }
-        ]
-      }
-    ],
-    tasks: [
-      { id: 't2', title: 'حل تمرین فصل ۳ آمار', date: TODAY_ISO, deadline: in3Days, type: 'تمرین', priority: 'متوسط', status: 'done', durationMinutes: 30, projectId: '', isExam: false },
-      { id: 't3', title: 'ارسال فرم انتخاب واحد تکمیلی', date: yesterday, deadline: yesterday, type: 'دانشگاه', priority: 'بالا', status: 'pending', durationMinutes: 0, projectId: '', isExam: false },
-      { id: 't4', title: 'آپلود تمرین شبکه در سامانه', date: yesterday, deadline: yesterday, type: 'تمرین', priority: 'بالا', status: 'done', durationMinutes: 50, projectId: '', isExam: false },
-      { id: 't5', title: 'امتحان میان‌ترم هوش مصنوعی', date: in6Days, deadline: in6Days, type: 'امتحان', priority: 'بالا', status: 'pending', durationMinutes: 0, projectId: 'p2', isExam: true }
-    ],
-    goals: [
-      { id: 'g1', text: 'تموم کردن بخش طراحی دیتابیس بدون حواس‌پرتی', horizon: 'daily', color: '#7AC4F0', done: false },
-      { id: 'g2', text: 'حفظ روتین مطالعه ۵ روز در هفته', horizon: 'weekly', color: '#A5B8FF', done: false },
-      { id: 'g3', text: 'آمادگی کامل برای تمام میان‌ترم‌های آذرماه', horizon: 'monthly', color: '#F9C265', done: false },
-      { id: 'g4', text: 'راه‌اندازی سیستم برنامه‌ریزی شخصی آنلاین', horizon: 'yearly', color: '#5ED399', done: false }
-    ],
-    habits: [
-      { id: 'h1', name: 'مطالعه زبان', icon: 'languages', type: 'timed', paused: false },
-      { id: 'h2', name: 'نوشیدن آب', icon: 'droplets', type: 'count', paused: false },
-      { id: 'h3', name: 'ورزش / پیاده‌روی', icon: 'footprints', type: 'timed', paused: false },
-      { id: 'h4', name: 'مرتب کردن میز', icon: 'sparkles', type: 'simple', paused: false }
-    ],
-    habitLogs: {
-      [TODAY_ISO]: { h1: { done: true, val: 25 }, h2: { done: true, val: 6 }, h3: { done: false, val: 0 }, h4: { done: true, val: 1 } },
-      [yesterday]: { h1: { done: true, val: 30 }, h2: { done: true, val: 8 }, h3: { done: true, val: 40 }, h4: { done: false, val: 0 } },
-      [twoDaysAgo]: { h1: { done: false, val: 0 }, h2: { done: true, val: 7 }, h3: { done: true, val: 30 }, h4: { done: true, val: 1 } }
-    },
-    dailyMeta: {
-      [TODAY_ISO]: { temp: 14, weather: 'sun', mood: 'good', journal: 'امروز روی ساختار پلنر و تمرین آمار کار کردم.', photos: [] },
-      [yesterday]: { temp: 11, weather: 'cloud', mood: 'great', journal: '', photos: [] },
-      [twoDaysAgo]: { temp: 9, weather: 'rain', mood: 'okay', journal: '', photos: [] }
-    },
-    expenses: [
-      { id: 'e1', date: twoDaysAgo, title: 'بلیت مترو و ناهار', amount: 180000, category: 'خوراک' },
-      { id: 'e2', date: yesterday, title: 'خرید خودکار رنگی', amount: 95000, category: 'جزوه' },
-      { id: 'e3', date: TODAY_ISO, title: 'قهوه و میان‌وعده دانشگاه', amount: 120000, category: 'خوراک' },
-      { id: 'e4', date: TODAY_ISO, title: 'پرینت جزوه', amount: 65000, category: 'جزوه' }
-    ],
-    media: [
-      { id: 'm1', title: 'Severance', type: 'سریال', season: 1, episode: 4, genres: ['علمی‌تخیلی', 'درام'], watched: false, startDate: twoDaysAgo, endDate: '' },
-      { id: 'm2', title: 'Past Lives', type: 'فیلم', season: 1, episode: 1, genres: ['درام'], watched: true, startDate: yesterday, endDate: yesterday },
-      { id: 'm3', title: 'The Holdovers', type: 'فیلم', season: 1, episode: 1, genres: ['کمدی', 'درام'], watched: true, startDate: twoDaysAgo, endDate: twoDaysAgo }
-    ],
-    shoppingList: [
-      { id: 'sh1', title: 'دفترچه نقطه‌دار', tag: 'لوازم‌التحریر', date: yesterday, done: false },
-      { id: 'sh2', title: 'ماگ سرامیکی', tag: 'لوازم‌التحریر', date: '', done: true }
-    ],
-    booksList: [
-      { id: 'bk1', title: 'عادت‌های اتمی', author: 'جیمز کلیر', tag: 'توسعه فردی', status: 'در حال مطالعه', page: 142, total: 320, startDate: twoDaysAgo, endDate: '' },
-      { id: 'bk2', title: 'شازده کوچولو', author: 'آنتوان دو سنت‌اگزوپری', tag: 'رمان', status: 'خوانده شده', page: 110, total: 110, startDate: twoDaysAgo, endDate: yesterday }
-    ],
-    leisureList: [
-      { id: 'ls1', title: 'کافه‌گردی با دوستان بعد از امتحان', tag: 'کافه و بیرون', status: 'pending', done: false, date: TODAY_ISO },
-      { id: 'ls2', title: 'پیاده‌روی عصرگاهی پارک', tag: 'کافه و بیرون', status: 'done', done: true, date: yesterday }
-    ]
+    projects: [],
+    tasks: [],
+    goals: [],
+    habits: [],
+    habitLogs: {},
+    dailyMeta: {},
+    expenses: [],
+    media: [],
+    shoppingList: [],
+    booksList: [],
+    leisureList: []
   };
 }
 
@@ -1147,12 +1083,13 @@ function renderDailyView() {
   state.projects.forEach(p => {
     p.sections.forEach(s => {
       const sDate = s.date || iso;
-      if (sDate === iso || (sDate < iso && !s.done)) {
+      const st = s.status || (s.done ? 'done' : 'pending');
+      if (sDate === iso || (sDate < iso && st !== 'done' && st !== 'canceled')) {
         projectTodoItems.push({
           isProjectSec: true, projId: p.id, secId: s.id, projTitle: p.title,
           title: s.name, date: sDate, deadline: s.deadline || p.deadline || iso,
-          status: s.done ? 'done' : 'pending', durationMinutes: Number(s.durationMinutes || 0),
-          type: p.tag || 'پروژه', priority: 'بالا', isExam: false
+          status: st, durationMinutes: Number(s.durationMinutes || 0),
+          type: p.tag || 'پروژه', priority: s.priority || 'متوسط', isExam: false
         });
       }
     });
@@ -1163,8 +1100,8 @@ function renderDailyView() {
   const dayExpenseSum = dayExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
   const dayShopping = state.shoppingList.filter(s => s.date && (s.date === iso || (s.date < iso && !s.done)));
   const dayLeisure = state.leisureList.filter(l => l.date === iso);
-  const dayMedia = state.media.filter(m => (!m.watched && (!m.startDate || m.startDate <= iso)) || m.endDate === iso);
-  const dayBooks = state.booksList.filter(b => (b.status !== 'خوانده شده' && (!b.startDate || b.startDate <= iso)) || b.endDate === iso);
+  const dayMedia = state.media.filter(m => (!m.watched && !m.dropped && (!m.startDate || m.startDate <= iso)) || m.endDate === iso);
+  const dayBooks = state.booksList.filter(b => (b.status !== 'خوانده شده' && b.status !== 'دراپ' && (!b.startDate || b.startDate <= iso)) || b.endDate === iso);
 
   const activeHabits = state.habits.filter(h => !h.paused);
   const taskTags = getTagsByCat('task');
@@ -1227,21 +1164,33 @@ function renderDailyView() {
                 return `
                   <div class="p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2" style="${boxStyle}">
                     <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                      <button type="button" data-action="toggle-proj-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
+                      <button type="button" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="${t.status === 'done' ? 'pending' : 'done'}" class="w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
                         ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
                       </button>
                       <div class="min-w-0">
-                        <div class="text-sm font-semibold ${t.status === 'done' ? 'line-through text-muted' : ''}">${t.title}</div>
+                        <div class="text-sm font-semibold ${t.status === 'done' || t.status === 'canceled' ? 'line-through text-muted' : ''}">${t.title}</div>
                         <div class="flex flex-wrap items-center gap-1.5 mt-1">
                           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">${t.projTitle}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="${getPriorityStyle(t.priority)}">${t.priority}</span>
                           ${getDeadlineBadge(t.deadline, iso)}
+                          ${isCarriedOver ? `<span class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold text-muted">مانده از ${formatJalaliShort(t.date)}</span>` : ''}
                           <button type="button" data-action="open-sec-duration" data-pid="${t.projId}" data-sid="${t.secId}" class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold flex items-center gap-1">
                             <i data-lucide="clock-3" class="w-3 h-3 text-muted"></i>${formatDuration(t.durationMinutes)}
                           </button>
+                          ${t.status === 'canceled' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">کنسل</span>` : ''}
                         </div>
                       </div>
                     </div>
-                    <button type="button" title="شروع تمرکز" data-action="open-focus" data-id="" data-pid="${t.projId}" data-sid="${t.secId}" data-title="${t.title}" class="p-1.5 rounded-lg surface-box text-muted hover:opacity-80"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>
+                    <div class="flex items-center gap-1">
+                      <button type="button" title="شروع تمرکز" data-action="open-focus" data-id="" data-pid="${t.projId}" data-sid="${t.secId}" data-title="${t.title}" class="p-1.5 rounded-lg surface-box" style="color:var(--brand-ink);"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>
+                      <button type="button" title="ویرایش کار پروژه" data-action="edit-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                      <button type="button" title="تعویق به فردا" data-action="postpone-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg surface-box text-muted"><i data-lucide="clock" class="w-3.5 h-3.5"></i></button>
+                      ${t.status === 'canceled'
+                        ? `<button type="button" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="pending" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">بازگردانی</button>`
+                        : `<button type="button" title="کنسل" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="canceled" class="p-1.5 rounded-lg surface-box" style="color:var(--danger-ink);"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>`
+                      }
+                      <button type="button" title="حذف تسک از پروژه" data-action="delete-proj-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
                   </div>
                 `;
               }
@@ -1481,6 +1430,7 @@ function renderDailyView() {
                   <button type="button" data-action="toggle-watched-daily" data-id="${m.id}" title="اتمام / دیده شده" class="p-1 rounded-lg border" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-ink);' : 'border-color:var(--border);color:var(--muted);'}">
                     <i data-lucide="${m.watched ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
                   </button>
+                  <button type="button" data-action="drop-media" data-id="${m.id}" title="دراپ (نصفه رها کردن)" class="px-1.5 py-0.5 rounded-lg text-[10px] font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">دراپ</button>
                 </div>
               </div>
             `).join('')}
@@ -1498,6 +1448,7 @@ function renderDailyView() {
                   <button type="button" data-action="toggle-book-daily" data-id="${b.id}" title="اتمام کتاب" class="p-1 rounded-lg border" style="${b.status === 'خوانده شده' ? 'background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-ink);' : 'border-color:var(--border);color:var(--muted);'}">
                     <i data-lucide="${b.status === 'خوانده شده' ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
                   </button>
+                  <button type="button" data-action="drop-book" data-id="${b.id}" title="دراپ (نصفه رها کردن)" class="px-1.5 py-0.5 rounded-lg text-[10px] font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">دراپ</button>
                 </div>
               </div>
             `).join('')}
@@ -2088,9 +2039,12 @@ function renderProjectsGoalsView() {
           <div class="space-y-3">
             ${state.projects.map(p => `
               <div class="p-3.5 rounded-2xl surface-box">
-                <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center justify-between mb-1.5 gap-2">
                   <span class="font-bold text-sm">${p.title}</span>
-                  ${p.tag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" style="border-color:var(--border);"><span class="inline-block w-1.5 h-1.5 rounded-full ml-1" style="background:${getTagColor(p.tag, 'project')}"></span>${p.tag}</span>` : ''}
+                  <div class="flex items-center gap-1.5">
+                    ${p.tag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border" style="border-color:var(--border);"><span class="inline-block w-1.5 h-1.5 rounded-full ml-1" style="background:${getTagColor(p.tag, 'project')}"></span>${p.tag}</span>` : ''}
+                    <button type="button" data-action="delete-project" data-pid="${p.id}" title="حذف پروژه" class="p-1 rounded-lg" style="color:var(--danger-ink);"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
                 </div>
                 <div class="space-y-1 mb-2.5">
                   ${p.sections.map(s => `
@@ -2099,7 +2053,11 @@ function renderProjectsGoalsView() {
                         <i data-lucide="${s.done ? 'check-circle-2' : 'circle'}" class="w-3.5 h-3.5" style="color:${s.done ? 'var(--ok-ink)' : 'var(--muted)'};"></i>
                         <span class="${s.done ? 'line-through text-muted' : ''}">${s.name}</span>
                       </button>
-                      <span class="text-[10px] text-muted">${s.deadline ? formatJalaliShort(s.deadline) : ''} · ${formatDuration(s.durationMinutes)}</span>
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] text-muted">${s.deadline ? formatJalaliShort(s.deadline) : ''} · ${formatDuration(s.durationMinutes)}</span>
+                        <button type="button" data-action="edit-sec" data-pid="${p.id}" data-sid="${s.id}" title="ویرایش" class="p-0.5 rounded" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                        <button type="button" data-action="delete-proj-sec" data-pid="${p.id}" data-sid="${s.id}" title="حذف تسک پروژه" class="p-0.5 rounded" style="color:var(--danger-ink);"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                      </div>
                     </div>
                   `).join('')}
                 </div>
@@ -2227,6 +2185,7 @@ function renderMoviesView() {
                 <div class="flex items-center gap-1.5">
                   <button type="button" data-action="edit-dates" data-kind="media" data-id="${m.id}" class="p-1 rounded border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3 h-3"></i></button>
                   <button type="button" data-action="toggle-watched" data-id="${m.id}" class="px-2.5 py-1 rounded-full font-bold" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--brand-bg);color:var(--brand-ink);'}">${m.watched ? 'دیده شده ✓' : 'دیده نشده'}</button>
+                  <button type="button" data-action="drop-media" data-id="${m.id}" class="px-2 py-1 rounded-full font-bold" style="${m.dropped ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}">${m.dropped ? 'دراپ‌شده' : 'دراپ'}</button>
                 </div>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] text-muted">
@@ -2248,6 +2207,7 @@ function renderMoviesView() {
                 <div class="flex items-center gap-1.5">
                   <button type="button" data-action="edit-dates" data-kind="media" data-id="${m.id}" class="p-1 rounded border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3 h-3"></i></button>
                   <button type="button" data-action="toggle-watched" data-id="${m.id}" class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--card);border:1px solid var(--border);'}">${m.watched ? 'تمام شد ✓' : 'در حال تماشا'}</button>
+                  <button type="button" data-action="drop-media" data-id="${m.id}" class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="${m.dropped ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}">${m.dropped ? 'دراپ‌شده' : 'دراپ'}</button>
                 </div>
               </div>
               <div class="flex items-center justify-between flex-wrap gap-1">
@@ -2315,6 +2275,7 @@ function renderBooksView() {
                 <div class="flex items-center gap-1.5">
                   <button type="button" data-action="edit-dates" data-kind="book" data-id="${b.id}" class="p-1.5 rounded-lg border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></button>
                   <button type="button" data-action="toggle-book" data-id="${b.id}" class="px-3 py-1 rounded-full text-xs font-bold" style="${b.status === 'خوانده شده' ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--sky-bg);color:var(--sky-ink);'}">${b.status}</button>
+                  <button type="button" data-action="drop-book" data-id="${b.id}" class="px-2.5 py-1 rounded-full text-xs font-bold" style="${b.status === 'دراپ' ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}">دراپ</button>
                 </div>
               </div>
               <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--border);">
@@ -2660,6 +2621,7 @@ function bindDynamicInputs() {
 
 let activeDurTarget = { kind: 'task', id: '', pid: '', sid: '' };
 let activeEditTaskId = '';
+let activeEditSec = { pid: '', sid: '' };
 let activeDatesTarget = { kind: 'media', id: '' };
 
 document.addEventListener('click', (e) => {
@@ -2708,7 +2670,49 @@ document.addEventListener('click', (e) => {
     document.getElementById('duration-modal').classList.remove('hidden');
   }
   else if (act === 'open-focus') { openFocusModal(actEl.dataset.id || '', actEl.dataset.pid || '', actEl.dataset.sid || '', actEl.dataset.title); }
+  else if (act === 'delete-project') {
+    state.projects = state.projects.filter(x => x.id !== actEl.dataset.pid);
+    renderApp();
+    showToast('پروژه حذف شد');
+  }
+  else if (act === 'delete-proj-sec') {
+    const p = state.projects.find(x => x.id === actEl.dataset.pid);
+    if (p) { p.sections = p.sections.filter(x => x.id !== actEl.dataset.sid); renderApp(); showToast('تسک پروژه حذف شد'); }
+  }
+  else if (act === 'sec-status') {
+    const p = state.projects.find(x => x.id === actEl.dataset.pid);
+    const sec = p && p.sections.find(x => x.id === actEl.dataset.sid);
+    if (sec) { sec.status = actEl.dataset.status; sec.done = sec.status === 'done'; renderApp(); }
+  }
+  else if (act === 'postpone-sec') {
+    const p = state.projects.find(x => x.id === actEl.dataset.pid);
+    const sec = p && p.sections.find(x => x.id === actEl.dataset.sid);
+    if (sec) { sec.date = addDaysISO(sec.date || TODAY_ISO, 1); sec.status = 'postponed'; sec.done = false; renderApp(); showToast('تسک پروژه به فردا منتقل شد'); }
+  }
+  else if (act === 'edit-sec') {
+    const p = state.projects.find(x => x.id === actEl.dataset.pid);
+    const sec = p && p.sections.find(x => x.id === actEl.dataset.sid);
+    if (!sec) return;
+    activeEditTaskId = '';
+    activeEditSec = { pid: p.id, sid: sec.id };
+    document.getElementById('et-title').value = sec.name;
+    document.getElementById('et-type').innerHTML = `<option value="پروژه">پروژه</option>`;
+    document.getElementById('et-prio').value = sec.priority || 'متوسط';
+    document.getElementById('et-status').value = sec.status || (sec.done ? 'done' : 'pending');
+    document.getElementById('et-mins').value = Number(sec.durationMinutes || 0);
+    document.getElementById('et-deadline-picker').innerHTML = renderJalaliPickerHTML('et-dl', sec.deadline || p.deadline || TODAY_ISO);
+    document.getElementById('edit-task-modal').classList.remove('hidden');
+  }
+  else if (act === 'drop-media') {
+    const m = state.media.find(x => x.id === actEl.dataset.id);
+    if (m) { m.dropped = !m.dropped; if (m.dropped) m.watched = false; renderApp(); showToast(m.dropped ? 'دراپ شد' : 'بازیابی شد'); }
+  }
+  else if (act === 'drop-book') {
+    const b = state.booksList.find(x => x.id === actEl.dataset.id);
+    if (b) { b.status = b.status === 'دراپ' ? 'در حال مطالعه' : 'دراپ'; renderApp(); showToast(b.status === 'دراپ' ? 'کتاب دراپ شد' : 'بازیابی شد'); }
+  }
   else if (act === 'edit-task') {
+    activeEditSec = { pid: '', sid: '' };
     activeEditTaskId = actEl.dataset.id;
     const t = state.tasks.find(x => x.id === activeEditTaskId);
     if (!t) return;
@@ -2869,6 +2873,22 @@ document.getElementById('fm-start-btn').onclick = () => {
 
 document.getElementById('close-edit-task-modal').onclick = () => document.getElementById('edit-task-modal').classList.add('hidden');
 document.getElementById('save-edit-task-btn').onclick = () => {
+  if (activeEditSec.pid && activeEditSec.sid) {
+    const p = state.projects.find(x => x.id === activeEditSec.pid);
+    const sec = p && p.sections.find(x => x.id === activeEditSec.sid);
+    if (sec) {
+      sec.name = document.getElementById('et-title').value.trim() || sec.name;
+      sec.priority = document.getElementById('et-prio').value;
+      sec.status = document.getElementById('et-status').value;
+      sec.done = sec.status === 'done';
+      sec.durationMinutes = Math.max(0, Number(document.getElementById('et-mins').value || 0));
+      sec.deadline = readJalaliPickerISO('et-dl');
+      document.getElementById('edit-task-modal').classList.add('hidden');
+      renderApp();
+      showToast('تغییرات تسک پروژه ذخیره شد');
+    }
+    return;
+  }
   const t = state.tasks.find(x => x.id === activeEditTaskId);
   if (t) {
     t.title = document.getElementById('et-title').value.trim() || t.title;
