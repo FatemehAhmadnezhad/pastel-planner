@@ -169,7 +169,10 @@
         <div>
           <div class="font-extrabold text-sm">پلنر پاستلی</div>
           <div id="sidebar-user-label" class="text-[11px] text-muted">حساب شخصی</div>
-          <div id="sync-status-label" class="text-[10px] font-bold" style="color:var(--ok-ink);">ذخیره آفلاین فعال</div>
+          <div class="flex items-center gap-1.5">
+            <div id="sync-status-label" class="text-[10px] font-bold" style="color:var(--ok-ink);">ذخیره آفلاین فعال</div>
+            <button type="button" id="manual-sync-btn" title="همگام‌سازی فوری با Supabase" class="p-0.5 rounded hover:opacity-80" style="color:var(--sky-ink);"><i data-lucide="refresh-cw" class="w-3 h-3"></i></button>
+          </div>
         </div>
       </div>
       <button type="button" id="theme-toggle-btn" title="تغییر تم روشن / تاریک" class="p-2 rounded-xl surface-box text-muted hover:opacity-85 transition">
@@ -203,11 +206,8 @@
       <button type="button" data-view="shopping" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
         <i data-lucide="shopping-bag" class="w-4 h-4"></i><span>لیست خرید</span>
       </button>
-      <button type="button" data-view="movies" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
-        <i data-lucide="clapperboard" class="w-4 h-4"></i><span>لیست فیلم و سریال</span>
-      </button>
-      <button type="button" data-view="books" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
-        <i data-lucide="book-open" class="w-4 h-4"></i><span>لیست کتاب</span>
+      <button type="button" data-view="media" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
+        <i data-lucide="library" class="w-4 h-4"></i><span>کتابخانه رسانه (My Media)</span>
       </button>
       <button type="button" data-view="leisure" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition text-right">
         <i data-lucide="ticket" class="w-4 h-4"></i><span>لیست تفریح</span>
@@ -298,8 +298,7 @@
     <button type="button" data-view="yearly" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="grid-3x3" class="w-4 h-4"></i><span>سال</span></button>
     <button type="button" data-view="projects" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="graduation-cap" class="w-4 h-4"></i><span>پروژه</span></button>
     <button type="button" data-view="shopping" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="shopping-bag" class="w-4 h-4"></i><span>خرید</span></button>
-    <button type="button" data-view="movies" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="clapperboard" class="w-4 h-4"></i><span>فیلم</span></button>
-    <button type="button" data-view="books" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="book-open" class="w-4 h-4"></i><span>کتاب</span></button>
+    <button type="button" data-view="media" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="library" class="w-4 h-4"></i><span>رسانه</span></button>
     <button type="button" data-view="leisure" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="ticket" class="w-4 h-4"></i><span>تفریح</span></button>
     <button type="button" data-view="habits" class="nav-btn flex-shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px]"><i data-lucide="flame" class="w-4 h-4"></i><span>هبیت</span></button>
   </nav>
@@ -378,9 +377,15 @@
             </select>
           </div>
         </div>
-        <div>
-          <label class="block font-bold mb-1">ددلاین:</label>
-          <div id="et-deadline-picker"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold mb-1">تاریخ برنامه‌ریزی (نمایش در لیست):</label>
+            <div id="et-date-picker"></div>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">ددلاین:</label>
+            <div id="et-deadline-picker"></div>
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
@@ -475,7 +480,11 @@
           <div class="space-y-2.5">
             <input id="sb-url-input" type="url" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 rounded-xl border text-xs" dir="ltr">
             <input id="sb-key-input" type="text" placeholder="Supabase Anon Public Key" class="w-full px-3 py-2 rounded-xl border text-xs" dir="ltr">
-            <button type="button" id="save-sb-btn" class="w-full py-2 rounded-xl text-xs font-bold text-white" style="background:var(--brand-solid);">ذخیره تنظیمات اتصال</button>
+            <div class="flex gap-2">
+              <button type="button" id="save-sb-btn" class="flex-1 py-2 rounded-xl text-xs font-bold text-white" style="background:var(--brand-solid);">ذخیره و اتصال</button>
+              <button type="button" id="settings-sync-now-btn" class="px-3 py-2 rounded-xl text-xs font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">همگام‌سازی الان</button>
+            </div>
+            <div id="sb-diag-msg" class="text-[11px] text-muted"></div>
           </div>
         </div>
       </div>
@@ -529,6 +538,283 @@
         <button type="button" id="mob-pomo-log" class="px-3 py-2 rounded-xl text-xs font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">ثبت</button>
         <button type="button" id="mob-pomo-reset" class="px-3 py-2 rounded-xl text-xs font-semibold border text-muted" style="border-color:var(--border);">ریست</button>
       </div>
+    </div>
+  </div>
+
+  <!-- My Media Add/Detail Modal -->
+  <div id="media-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="pastel-card max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b" style="border-color:var(--border);">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="library" class="w-5 h-5 flex-shrink-0" style="color:var(--brand-ink);"></i>
+          <h2 id="mm-modal-title" class="font-extrabold text-base truncate">افزودن اثر جدید</h2>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="mm-fav-btn" title="علاقه‌مندی" class="p-1.5 rounded-lg surface-box text-muted"><i data-lucide="heart" class="w-4 h-4"></i></button>
+          <button type="button" id="close-media-modal" class="p-1.5 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+
+      <div class="flex border-b px-5 gap-4 text-xs font-bold" style="border-color:var(--border);background:var(--surface);">
+        <button type="button" data-mm-tab="general" class="mm-tab-btn py-2.5 border-b-2" style="border-color:var(--brand-solid);color:var(--brand-ink);">اطلاعات و پیشرفت</button>
+        <button type="button" data-mm-tab="notes" class="mm-tab-btn py-2.5 border-b-2 border-transparent text-muted">یادداشت‌ها و نقد</button>
+        <button type="button" data-mm-tab="lists" class="mm-tab-btn py-2.5 border-b-2 border-transparent text-muted">لیست‌های شخصی</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs flex-1">
+        <!-- Tab: General & Progress -->
+        <div id="mm-pane-general" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-4 flex flex-col items-center gap-2 p-3 rounded-2xl surface-box">
+              <div id="mm-cover-preview" class="w-24 h-32 rounded-xl overflow-hidden flex items-center justify-center border" style="border-color:var(--border);background:var(--card);">
+                <i data-lucide="image" class="w-7 h-7 text-muted"></i>
+              </div>
+              <input id="mm-cover-url" type="url" placeholder="لینک کاور / پوستر..." class="w-full px-2 py-1 rounded-lg border text-[11px]" dir="ltr">
+              <label class="w-full text-center py-1 rounded-lg border text-[11px] font-bold cursor-pointer surface-box">
+                آپلود تصویر کاور
+                <input id="mm-cover-file" type="file" accept="image/*" class="hidden">
+              </label>
+            </div>
+            <div class="sm:col-span-8 space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block font-bold mb-1">عنوان اصلی *</label>
+                  <input id="mm-title" type="text" placeholder="مثلاً: Inception یا بیگانه" class="w-full px-3 py-2 rounded-xl border">
+                </div>
+                <div>
+                  <label class="block font-bold mb-1">عنوان جایگزین</label>
+                  <input id="mm-alt-title" type="text" placeholder="نام اصلی / انگلیسی / فارسی" class="w-full px-3 py-2 rounded-xl border">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="block font-bold mb-1">نوع محتوا</label>
+                  <select id="mm-type" class="w-full px-2.5 py-2 rounded-xl border">
+                    <option value="movie">فیلم</option>
+                    <option value="series">سریال</option>
+                    <option value="book">کتاب</option>
+                    <option value="webtoon">وب‌تون / کمیک</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold mb-1">وضعیت</label>
+                  <select id="mm-status" class="w-full px-2.5 py-2 rounded-xl border">
+                    <option value="want_to_start">در صف انتظار</option>
+                    <option value="in_progress">در حال مشاهده / مطالعه</option>
+                    <option value="completed">تکمیل‌شده</option>
+                    <option value="on_hold">متوقف‌شده (On Hold)</option>
+                    <option value="dropped">رهاشده (Dropped)</option>
+                    <option value="plan_to_revisit">قصد بازگشت</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold mb-1">امتیاز شخصی (۰-۱۰)</label>
+                  <input id="mm-rating" type="number" min="0" max="10" step="0.5" placeholder="مثلاً 8.5" class="w-full px-2.5 py-2 rounded-xl border">
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block font-bold mb-1">نویسنده / کشور سازنده</label>
+                  <input id="mm-creator" type="text" placeholder="نویسنده یا کشور" class="w-full px-2.5 py-2 rounded-xl border">
+                </div>
+                <div>
+                  <label class="block font-bold mb-1">سال انتشار</label>
+                  <input id="mm-year" type="number" min="1800" max="2100" placeholder="مثلاً 2024" class="w-full px-2.5 py-2 rounded-xl border">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Type-Specific Fields -->
+          <div id="mm-specific-movie" class="hidden p-3 rounded-2xl surface-box grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block font-bold mb-1">مدت زمان کل (دقیقه)</label>
+              <input id="mm-movie-dur" type="number" min="0" placeholder="مثلاً 148" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">دقیقه مشاهده‌شده</label>
+              <input id="mm-movie-watched" type="number" min="0" placeholder="۰" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">تاریخ تماشا</label>
+              <div id="mm-movie-watch-picker"></div>
+            </div>
+          </div>
+
+          <div id="mm-specific-series" class="hidden p-3 rounded-2xl surface-box grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label class="block font-bold mb-1">تعداد کل فصل‌ها</label>
+              <input id="mm-series-seasons" type="number" min="1" value="1" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">تعداد کل قسمت‌ها</label>
+              <input id="mm-series-episodes" type="number" min="1" value="10" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">فصل فعلی</label>
+              <input id="mm-series-cur-s" type="number" min="1" value="1" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">قسمت فعلی</label>
+              <input id="mm-series-cur-e" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div class="col-span-2 sm:col-span-4">
+              <label class="block font-bold mb-1">تعداد قسمت هر فصل (اختیاری، با کاما مثلاً 10,12,8)</label>
+              <input id="mm-series-ep-map" type="text" placeholder="مثلاً: 10, 10, 8" class="w-full px-2.5 py-1.5 rounded-xl border" dir="ltr">
+            </div>
+          </div>
+
+          <div id="mm-specific-book" class="hidden p-3 rounded-2xl surface-box grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label class="block font-bold mb-1">تعداد کل صفحات</label>
+              <input id="mm-book-total" type="number" min="1" value="200" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">صفحه فعلی</label>
+              <input id="mm-book-cur" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">تعداد جلدها</label>
+              <input id="mm-book-vols" type="number" min="1" value="1" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">جلد فعلی</label>
+              <input id="mm-book-cur-vol" type="number" min="1" value="1" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+          </div>
+
+          <div id="mm-specific-webtoon" class="hidden p-3 rounded-2xl surface-box grid grid-cols-3 gap-2">
+            <div>
+              <label class="block font-bold mb-1">تعداد کل فصل‌ها</label>
+              <input id="mm-wt-total" type="number" min="1" value="50" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">فصل فعلی</label>
+              <input id="mm-wt-cur-ch" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">قسمت فعلی</label>
+              <input id="mm-wt-cur-ep" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 rounded-xl border">
+            </div>
+          </div>
+
+          <!-- Genres & Dates -->
+          <div>
+            <label class="block font-bold mb-1">ژانرها (انتخاب یا افزودن با کاما)</label>
+            <div id="mm-genres-box" class="flex flex-wrap gap-1.5 mb-1.5"></div>
+            <input id="mm-genres-custom" type="text" placeholder="ژانرهای دلخواه (با کاما جدا کنید)..." class="w-full px-3 py-1.5 rounded-xl border">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl surface-box">
+            <div>
+              <label class="flex items-center gap-1.5 font-bold mb-1 cursor-pointer">
+                <input id="mm-has-start" type="checkbox" class="rounded">
+                <span>تاریخ شروع:</span>
+              </label>
+              <div id="mm-start-picker"></div>
+            </div>
+            <div>
+              <label class="flex items-center gap-1.5 font-bold mb-1 cursor-pointer">
+                <input id="mm-has-end" type="checkbox" class="rounded">
+                <span>تاریخ اتمام:</span>
+              </label>
+              <div id="mm-end-picker"></div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold mb-1">توضیحات کوتاه</label>
+            <textarea id="mm-desc" rows="2" placeholder="خلاصه داستان یا یادداشت اولیه..." class="w-full px-3 py-2 rounded-xl border"></textarea>
+          </div>
+        </div>
+
+        <!-- Tab: Notes & Personal Interaction -->
+        <div id="mm-pane-notes" class="hidden space-y-3">
+          <label class="flex items-center justify-between p-2.5 rounded-xl surface-box cursor-pointer">
+            <span class="font-bold flex items-center gap-1.5" style="color:var(--warn-ink);"><i data-lucide="alert-triangle" class="w-4 h-4"></i> هشدار اسپویلر برای یادداشت‌های داستانی</span>
+            <input id="mm-spoiler" type="checkbox" class="rounded">
+          </label>
+          <div>
+            <label class="block font-bold mb-1">نظر شخصی و جمع‌بندی</label>
+            <textarea id="mm-review" rows="2" placeholder="حس و نظر شما درباره این اثر..." class="w-full px-3 py-2 rounded-xl border"></textarea>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">یادداشت درباره شخصیت‌ها و داستان</label>
+            <textarea id="mm-story-notes" rows="2" placeholder="تحلیل داستان، شخصیت‌ها یا نکات مهم..." class="w-full px-3 py-2 rounded-xl border"></textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold mb-1" style="color:var(--ok-ink);">نقاط قوت</label>
+              <textarea id="mm-pros" rows="2" placeholder="چه چیزهایی عالی بود؟" class="w-full px-3 py-2 rounded-xl border"></textarea>
+            </div>
+            <div>
+              <label class="block font-bold mb-1" style="color:var(--danger-ink);">نقاط ضعف</label>
+              <textarea id="mm-cons" rows="2" placeholder="چه ایرادهایی داشت؟" class="w-full px-3 py-2 rounded-xl border"></textarea>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold mb-1">دلیل علاقه‌مندی</label>
+              <input id="mm-love-reason" type="text" placeholder="چرا دوستش داشتم؟" class="w-full px-3 py-2 rounded-xl border">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">علت رها کردن (Dropped)</label>
+              <input id="mm-drop-reason" type="text" placeholder="در صورت رها کردن، چرا؟" class="w-full px-3 py-2 rounded-xl border">
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">نقل‌قول‌های موردعلاقه (هر نقل‌قول در یک خط)</label>
+            <textarea id="mm-quotes" rows="3" placeholder="جملات ماندگار از کتاب، فیلم یا سریال..." class="w-full px-3 py-2 rounded-xl border"></textarea>
+          </div>
+        </div>
+
+        <!-- Tab: Custom Lists -->
+        <div id="mm-pane-lists" class="space-y-3">
+          <p class="text-muted">این اثر می‌تواند هم‌زمان عضو چند لیست شخصی باشد:</p>
+          <div id="mm-lists-checkboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t flex items-center justify-between gap-2" style="border-color:var(--border);background:var(--surface);">
+        <button type="button" id="mm-delete-btn" class="hidden px-3 py-2 rounded-xl text-xs font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">حذف اثر</button>
+        <div class="flex items-center gap-2 mr-auto">
+          <button type="button" id="mm-add-to-today-btn" class="hidden px-3 py-2 rounded-xl text-xs font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">+ افزودن به برنامه امروز</button>
+          <button type="button" id="save-media-modal-btn" class="px-5 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">ذخیره اثر</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Pick Media Modal -->
+  <div id="daily-pick-media-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-md w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="calendar-plus" class="w-4 h-4" style="color:var(--brand-ink);"></i> افزودن از کتابخانه به برنامه روز</h2>
+        <button type="button" id="close-daily-pick-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="dpm-search" type="text" placeholder="جست‌وجو در کتابخانه..." class="w-full px-3 py-2 rounded-xl border text-xs">
+      <div id="dpm-list" class="max-h-60 overflow-y-auto space-y-1.5 text-xs"></div>
+      <div class="p-3 rounded-xl surface-box space-y-2 text-xs">
+        <label class="block font-bold">هدف امروز (تعداد صفحه کتاب / قسمت سریال / دقیقه فیلم):</label>
+        <input id="dpm-goal-val" type="number" min="1" value="20" class="w-full px-3 py-1.5 rounded-xl border">
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Log Media Progress Modal -->
+  <div id="daily-log-media-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pastel-card max-w-sm w-full p-5 space-y-3 text-xs">
+      <div class="flex items-center justify-between">
+        <h2 class="font-extrabold text-sm">ثبت پیشرفت واقعی امروز</h2>
+        <button type="button" id="close-daily-log-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="dlm-title" class="font-bold" style="color:var(--brand-ink);"></div>
+      <div id="dlm-hint" class="text-muted"></div>
+      <div>
+        <label id="dlm-input-label" class="block font-bold mb-1">مقدار نهایی جدید:</label>
+        <input id="dlm-value" type="number" min="0" class="w-full px-3 py-2 rounded-xl border font-bold">
+      </div>
+      <button type="button" id="save-daily-log-btn" class="w-full py-2.5 rounded-xl text-white font-bold" style="background:var(--brand-solid);">ثبت در کتابخانه و گزارش روز</button>
     </div>
   </div>
 
@@ -731,8 +1017,193 @@ function buildInitialState() {
     media: [],
     shoppingList: [],
     booksList: [],
-    leisureList: []
+    leisureList: [],
+    mediaItems: [],
+    mediaLists: [
+      { id: 'want_to_watch', name: 'Want to Watch', faName: 'می‌خواهم ببینم', isDefault: true, color: '#7AC4F0' },
+      { id: 'want_to_read', name: 'Want to Read', faName: 'می‌خواهم بخوانم', isDefault: true, color: '#A5B8FF' },
+      { id: 'currently_watching', name: 'Currently Watching', faName: 'در حال تماشا', isDefault: true, color: '#F9C265' },
+      { id: 'currently_reading', name: 'Currently Reading', faName: 'در حال مطالعه', isDefault: true, color: '#5ED399' },
+      { id: 'completed', name: 'Completed', faName: 'تمام‌شده‌ها', isDefault: true, color: '#2E7D5B' },
+      { id: 'on_hold', name: 'On Hold', faName: 'متوقف‌شده', isDefault: true, color: '#E89B74' },
+      { id: 'dropped', name: 'Dropped', faName: 'رهاشده', isDefault: true, color: '#E5485D' },
+      { id: 'favorites', name: 'Favorites', faName: 'موردعلاقه‌ها', isDefault: true, color: '#E57399' }
+    ],
+    mediaHistory: [],
+    dailyMediaPlans: {},
+    mediaPrefs: { viewMode: 'grid', tab: 'library', statsRange: 'all' },
+    mediaMigrated: false
   };
+}
+
+const MEDIA_TYPES = {
+  movie: { id: 'movie', label: 'فیلم', icon: 'film', color: 'var(--brand-ink)', bg: 'var(--brand-bg)', unit: 'دقیقه' },
+  series: { id: 'series', label: 'سریال', icon: 'tv', color: 'var(--sky-ink)', bg: 'var(--sky-bg)', unit: 'قسمت' },
+  book: { id: 'book', label: 'کتاب', icon: 'book-open', color: 'var(--ok-ink)', bg: 'var(--ok-bg)', unit: 'صفحه' },
+  webtoon: { id: 'webtoon', label: 'وب‌تون / کمیک', icon: 'book-marked', color: 'var(--warn-ink)', bg: 'var(--warn-bg)', unit: 'فصل' }
+};
+
+const MEDIA_STATUSES = {
+  want_to_start: { id: 'want_to_start', label: 'در صف انتظار', color: 'var(--sky-ink)', bg: 'var(--sky-bg)' },
+  in_progress: { id: 'in_progress', label: 'در حال مشاهده / مطالعه', color: 'var(--brand-ink)', bg: 'var(--brand-bg)' },
+  completed: { id: 'completed', label: 'تکمیل‌شده', color: 'var(--ok-ink)', bg: 'var(--ok-bg)' },
+  on_hold: { id: 'on_hold', label: 'متوقف‌شده', color: 'var(--warn-ink)', bg: 'var(--warn-bg)' },
+  dropped: { id: 'dropped', label: 'رهاشده', color: 'var(--danger-ink)', bg: 'var(--danger-bg)' },
+  plan_to_revisit: { id: 'plan_to_revisit', label: 'قصد بازگشت', color: '#A5B8FF', bg: 'rgba(165,184,255,0.16)' }
+};
+
+function calcMediaProgress(item) {
+  if (!item) return 0;
+  if (item.status === 'completed') return 100;
+  const d = item.details || {};
+  if (item.type === 'book') {
+    const tot = Math.max(1, Number(d.totalPages || 0));
+    const cur = Math.max(0, Number(d.currentPage || 0));
+    return Math.min(100, Math.round((cur / tot) * 100));
+  }
+  if (item.type === 'series') {
+    const totEp = Math.max(1, Number(d.totalEpisodes || 0));
+    let doneEp = 0;
+    if (d.seasonEpisodes && Array.isArray(d.seasonEpisodes) && d.seasonEpisodes.length) {
+      const curS = Math.max(1, Number(d.currentSeason || 1));
+      for (let i = 0; i < curS - 1 && i < d.seasonEpisodes.length; i++) doneEp += Number(d.seasonEpisodes[i] || 0);
+      doneEp += Math.max(0, Number(d.currentEpisode || 0));
+      const sumAll = d.seasonEpisodes.reduce((a, b) => a + Number(b || 0), 0) || totEp;
+      return Math.min(100, Math.round((doneEp / Math.max(1, sumAll)) * 100));
+    }
+    const curS = Math.max(1, Number(d.currentSeason || 1));
+    const curE = Math.max(0, Number(d.currentEpisode || 0));
+    const totS = Math.max(1, Number(d.totalSeasons || 1));
+    const avgPerS = totEp / totS;
+    doneEp = (curS - 1) * avgPerS + curE;
+    return Math.min(100, Math.round((doneEp / totEp) * 100));
+  }
+  if (item.type === 'webtoon') {
+    const tot = Math.max(1, Number(d.totalChapters || 0));
+    const cur = Math.max(0, Number(d.currentChapter || 0));
+    return Math.min(100, Math.round((cur / tot) * 100));
+  }
+  if (item.type === 'movie') {
+    const dur = Number(d.durationMinutes || 0);
+    const w = Number(d.watchedMinutes || 0);
+    if (dur > 0 && w > 0) return Math.min(100, Math.round((w / dur) * 100));
+    return 0;
+  }
+  return 0;
+}
+
+function getItemEffectiveLists(item) {
+  const set = new Set(item.lists || []);
+  const isWatch = item.type === 'movie' || item.type === 'series';
+  if (item.status === 'want_to_start') set.add(isWatch ? 'want_to_watch' : 'want_to_read');
+  if (item.status === 'in_progress') set.add(isWatch ? 'currently_watching' : 'currently_reading');
+  if (item.status === 'completed') set.add('completed');
+  if (item.status === 'on_hold') set.add('on_hold');
+  if (item.status === 'dropped') set.add('dropped');
+  if (item.isFavorite) set.add('favorites');
+  return Array.from(set);
+}
+
+function logMediaHistory(item, actionText, amount = 0, unit = '') {
+  state.mediaHistory = state.mediaHistory || [];
+  state.mediaHistory.unshift({
+    id: uid(),
+    mediaId: item.id,
+    mediaTitle: item.title,
+    mediaType: item.type,
+    date: state.selectedDate || TODAY_ISO,
+    timestamp: Date.now(),
+    action: actionText,
+    amount,
+    unit
+  });
+  if (state.mediaHistory.length > 500) state.mediaHistory.length = 500;
+}
+
+function migrateLegacyMedia() {
+  if (!state.mediaItems) state.mediaItems = [];
+  if (!state.mediaLists || !state.mediaLists.length) state.mediaLists = buildInitialState().mediaLists;
+  if (!state.mediaHistory) state.mediaHistory = [];
+  if (!state.dailyMediaPlans) state.dailyMediaPlans = {};
+  if (!state.mediaPrefs) state.mediaPrefs = { viewMode: 'grid', tab: 'library', statsRange: 'all' };
+
+  const existingIds = new Set(state.mediaItems.map(x => x.id));
+  let migratedCount = 0;
+
+  (state.media || []).forEach(m => {
+    if (existingIds.has(m.id)) return;
+    const isSeries = m.type === 'سریال';
+    const status = m.dropped ? 'dropped' : (m.watched ? 'completed' : 'in_progress');
+    state.mediaItems.push({
+      id: m.id || uid(),
+      title: m.title || 'بدون عنوان',
+      altTitle: '',
+      type: isSeries ? 'series' : 'movie',
+      status,
+      coverUrl: '',
+      genres: Array.isArray(m.genres) ? [...m.genres] : [],
+      releaseYear: '',
+      creator: '',
+      rating: 0,
+      description: '',
+      addedDate: m.startDate || TODAY_ISO,
+      startDate: m.startDate || '',
+      endDate: m.endDate || '',
+      isFavorite: false,
+      lists: [],
+      lastActivityAt: Date.now(),
+      details: isSeries ? {
+        totalSeasons: Math.max(1, Number(m.season || 1)),
+        totalEpisodes: Math.max(10, Number(m.episode || 1) * Number(m.season || 1)),
+        currentSeason: Number(m.season || 1),
+        currentEpisode: Number(m.episode || 1),
+        seasonEpisodes: []
+      } : {
+        durationMinutes: 0,
+        watchedMinutes: 0,
+        watchDate: m.endDate || ''
+      },
+      notes: { review: '', quotes: [], storyNotes: '', pros: '', cons: '', dropReason: '', loveReason: '', hasSpoiler: false }
+    });
+    existingIds.add(m.id);
+    migratedCount++;
+  });
+
+  (state.booksList || []).forEach(b => {
+    if (existingIds.has(b.id)) return;
+    const status = b.status === 'دراپ' ? 'dropped' : (b.status === 'خوانده شده' ? 'completed' : 'in_progress');
+    state.mediaItems.push({
+      id: b.id || uid(),
+      title: b.title || 'بدون عنوان',
+      altTitle: '',
+      type: 'book',
+      status,
+      coverUrl: '',
+      genres: b.tag ? [b.tag] : [],
+      releaseYear: '',
+      creator: b.author || '',
+      rating: 0,
+      description: '',
+      addedDate: b.startDate || TODAY_ISO,
+      startDate: b.startDate || '',
+      endDate: b.endDate || '',
+      isFavorite: false,
+      lists: [],
+      lastActivityAt: Date.now(),
+      details: {
+        totalPages: Math.max(1, Number(b.total || 200)),
+        currentPage: Number(b.page || 0),
+        totalVolumes: 1,
+        currentVolume: 1
+      },
+      notes: { review: '', quotes: [], storyNotes: '', pros: '', cons: '', dropReason: '', loveReason: '', hasSpoiler: false }
+    });
+    existingIds.add(b.id);
+    migratedCount++;
+  });
+
+  if (state.activeView === 'movies' || state.activeView === 'books') state.activeView = 'media';
+  state.mediaMigrated = true;
 }
 
 let state = buildInitialState();
@@ -740,9 +1211,12 @@ try {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     const parsed = JSON.parse(saved);
-    if (parsed && parsed.tasks) state = { ...buildInitialState(), ...parsed };
+    if (parsed && parsed.tasks) {
+      state = { ...buildInitialState(), ...parsed };
+    }
   }
 } catch (e) {}
+migrateLegacyMedia();
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -952,8 +1426,8 @@ function renderPinnedGoals(horizon) {
 
 /* ================= 6. SHARED PERIOD ANALYTICS ================= */
 function renderPeriodAnalyticsHTML(days, chartPrefix) {
-  const periodMedia = state.media.filter(m => m.type === 'فیلم' && m.watched && (!m.endDate || days.includes(m.endDate)));
-  const periodBooks = state.booksList.filter(b => b.status === 'خوانده شده' && (!b.endDate || days.includes(b.endDate)));
+  const periodMedia = (state.mediaItems || []).filter(m => (m.type === 'movie' || m.type === 'series') && m.status === 'completed' && (!m.endDate || days.includes(m.endDate)));
+  const periodBooks = (state.mediaItems || []).filter(b => (b.type === 'book' || b.type === 'webtoon') && b.status === 'completed' && (!b.endDate || days.includes(b.endDate)));
   const periodShop = state.shoppingList.filter(s => s.done && (!s.date || days.includes(s.date)));
   const periodLeisure = state.leisureList.filter(l => (l.done || l.status === 'done') && (!l.date || days.includes(l.date)));
 
@@ -982,7 +1456,7 @@ function renderPeriodAnalyticsHTML(days, chartPrefix) {
       <h2 class="font-extrabold text-sm mb-3 flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4" style="color:var(--ok-ink);"></i> خلاصه موارد انجام‌شده</h2>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
         <div class="p-3 rounded-xl surface-box">
-          <div class="font-bold mb-1.5" style="color:var(--brand-ink);">فیلم‌ها (${toPersianDigits(periodMedia.length)})</div>
+          <div class="font-bold mb-1.5" style="color:var(--brand-ink);">فیلم و سریال (${toPersianDigits(periodMedia.length)})</div>
           ${periodMedia.length ? periodMedia.map(m => `<div class="truncate">• ${m.title}</div>`).join('') : '<span class="text-muted">موردی نیست</span>'}
         </div>
         <div class="p-3 rounded-xl surface-box">
@@ -1071,8 +1545,10 @@ function renderDailyView() {
   const dayExpenseSum = dayExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
   const dayShopping = state.shoppingList.filter(s => s.date && (s.date === iso || (s.date < iso && !s.done)));
   const dayLeisure = state.leisureList.filter(l => l.date === iso);
-  const dayMedia = state.media.filter(m => (!m.watched && !m.dropped && (!m.startDate || m.startDate <= iso)) || m.endDate === iso);
-  const dayBooks = state.booksList.filter(b => (b.status !== 'خوانده شده' && b.status !== 'دراپ' && (!b.startDate || b.startDate <= iso)) || b.endDate === iso);
+  const dayPlans = (state.dailyMediaPlans && state.dailyMediaPlans[iso]) ? state.dailyMediaPlans[iso] : [];
+  const plannedIds = new Set(dayPlans.map(p => p.mediaId));
+  const activeInProgressMedia = (state.mediaItems || []).filter(m => !plannedIds.has(m.id) && (m.status === 'in_progress' && (!m.startDate || m.startDate <= iso) || m.endDate === iso));
+  const lastActiveMedia = [...(state.mediaItems || [])].sort((a, b) => (b.lastActivityAt || 0) - (a.lastActivityAt || 0))[0];
 
   const activeHabits = state.habits.filter(h => !h.paused);
   const taskTags = getTagsByCat('task');
@@ -1357,72 +1833,99 @@ function renderDailyView() {
           </div>
         </section>
 
-        <!-- Combined Daily Movies, Series & Books -->
+        <!-- Integrated Daily My Media Planner -->
         <section class="pastel-card p-5 space-y-3">
-          <h2 class="font-extrabold text-sm flex items-center gap-2"><i data-lucide="clapperboard" class="w-4 h-4" style="color:var(--brand-ink);"></i> فیلم، سریال و کتاب امروز</h2>
-          <div class="space-y-2">
-            <div class="flex gap-1.5">
-              <input id="daily-media-title" type="text" placeholder="نام فیلم، سریال یا کتاب..." class="flex-1 px-2.5 py-1.5 rounded-xl border text-xs">
-              <select id="daily-media-type" class="px-2 py-1.5 rounded-xl border text-xs">
-                <option value="سریال">سریال</option>
-                <option value="فیلم">فیلم</option>
-                <option value="کتاب">کتاب</option>
-              </select>
-              <button type="button" id="daily-add-media-btn" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">+</button>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-extrabold text-sm flex items-center gap-2"><i data-lucide="library" class="w-4 h-4" style="color:var(--brand-ink);"></i> رسانه و مطالعه امروز</h2>
+            <button type="button" data-action="open-daily-pick-media" class="px-2.5 py-1 rounded-xl text-[11px] font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">+ انتخاب از کتابخانه</button>
+          </div>
+          ${lastActiveMedia ? `
+            <div class="p-2.5 rounded-xl border flex items-center justify-between gap-2 text-[11px]" style="border-color:var(--border);background:var(--surface);">
+              <div class="min-w-0 truncate">
+                <span class="text-muted">آخرین اثر:</span>
+                <button type="button" data-action="open-media-detail" data-id="${lastActiveMedia.id}" class="font-bold hover:underline" style="color:var(--brand-ink);">${lastActiveMedia.title}</button>
+                <span class="text-muted">(${(MEDIA_TYPES[lastActiveMedia.type] || MEDIA_TYPES.movie).label} • ${toPersianDigits(calcMediaProgress(lastActiveMedia))}٪)</span>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <select id="daily-genre-select" class="px-2 py-1 rounded-xl border text-xs">
-                ${mediaTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
-              </select>
-              <button type="button" id="daily-add-genre-btn" class="px-2.5 py-1 rounded-xl surface-box text-[11px] font-bold">+ ژانر</button>
-              ${(state.dailySelectedGenres || []).map((g, i) => `
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:var(--brand-bg);color:var(--brand-ink);">${g} <button type="button" data-action="remove-daily-genre" data-idx="${i}">×</button></span>
-              `).join('')}
-            </div>
+          ` : ''}
+          <div class="flex gap-1.5">
+            <input id="daily-media-title" type="text" placeholder="افزودن سریع فیلم، سریال، کتاب یا وب‌تون..." class="flex-1 px-2.5 py-1.5 rounded-xl border text-xs">
+            <select id="daily-media-type" class="px-2 py-1.5 rounded-xl border text-xs">
+              <option value="book">کتاب</option>
+              <option value="series">سریال</option>
+              <option value="movie">فیلم</option>
+              <option value="webtoon">وب‌تون</option>
+            </select>
+            <button type="button" id="daily-add-media-btn" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">+</button>
           </div>
 
-          <div class="space-y-1.5">
-            ${dayMedia.map(m => `
-              <div class="flex items-center justify-between p-2 rounded-xl surface-box text-xs gap-1">
-                <div class="min-w-0">
-                  <span class="font-semibold">${m.title}</span>
-                  <span class="text-[10px] text-muted">(${m.type})</span>
-                  ${(m.genres || []).map(g => `<span class="mr-1 text-[9px] px-1.5 py-0.5 rounded border" style="border-color:var(--border);">${g}</span>`).join('')}
+          <div class="space-y-2">
+            ${dayPlans.map(plan => {
+              const item = (state.mediaItems || []).find(x => x.id === plan.mediaId);
+              if (!item) return '';
+              const tMeta = MEDIA_TYPES[item.type] || MEDIA_TYPES.movie;
+              const pct = calcMediaProgress(item);
+              const d = item.details || {};
+              return `
+                <div class="p-2.5 rounded-xl border space-y-1.5 text-xs" style="border-color:var(--brand-border);background:var(--surface);">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="min-w-0 flex items-center gap-1.5">
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:${tMeta.bg};color:${tMeta.color};">${tMeta.label}</span>
+                      <button type="button" data-action="open-media-detail" data-id="${item.id}" class="font-bold truncate hover:underline">${item.title}</button>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <button type="button" data-action="open-daily-log-media" data-id="${item.id}" data-plan-id="${plan.id}" class="px-2 py-0.5 rounded-lg text-[10px] font-bold text-white" style="background:var(--brand-solid);">ثبت پیشرفت</button>
+                      <button type="button" data-action="remove-daily-plan-media" data-plan-id="${plan.id}" class="p-1 text-muted hover:opacity-75"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] text-muted">
+                    <span>هدف امروز: <strong style="color:var(--ink);">${toPersianDigits(plan.goalAmount)} ${tMeta.unit}</strong> ${plan.loggedAmount ? `• ثبت‌شده: <strong style="color:var(--ok-ink);">${toPersianDigits(plan.loggedAmount)} ${tMeta.unit}</strong>` : ''}</span>
+                    <span>${item.type === 'book' ? `ص ${toPersianDigits(d.currentPage || 0)}/${toPersianDigits(d.totalPages || 0)}` : item.type === 'series' ? `S${d.currentSeason || 1} E${d.currentEpisode || 0}` : item.type === 'webtoon' ? `فصل ${toPersianDigits(d.currentChapter || 0)}/${toPersianDigits(d.totalChapters || 0)}` : `${toPersianDigits(pct)}٪`}</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--border);">
+                    <div class="h-full rounded-full" style="width:${pct}%;background:var(--brand-solid);"></div>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1">
-                  ${m.type === 'سریال' ? `
-                    <button type="button" data-action="media-season" data-id="${m.id}" data-delta="-1" class="px-1 rounded border" style="border-color:var(--border);">-</button>
-                    <span class="font-bold" style="color:var(--brand-ink);" dir="ltr">S${m.season}</span>
-                    <button type="button" data-action="media-season" data-id="${m.id}" data-delta="1" class="px-1 rounded" style="background:var(--brand-bg);color:var(--brand-ink);">+</button>
-                    <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="-1" class="px-1 rounded border" style="border-color:var(--border);">-</button>
-                    <span class="font-bold" style="color:var(--sky-ink);" dir="ltr">E${m.episode}</span>
-                    <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="1" class="px-1 rounded" style="background:var(--sky-bg);color:var(--sky-ink);">+</button>
-                  ` : ''}
-                  <button type="button" data-action="toggle-watched-daily" data-id="${m.id}" title="اتمام / دیده شده" class="p-1 rounded-lg border" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-ink);' : 'border-color:var(--border);color:var(--muted);'}">
-                    <i data-lucide="${m.watched ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button type="button" data-action="drop-media" data-id="${m.id}" title="دراپ (نصفه رها کردن)" class="px-1.5 py-0.5 rounded-lg text-[10px] font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">دراپ</button>
-                </div>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
 
-            ${dayBooks.map(b => `
-              <div class="flex items-center justify-between p-2 rounded-xl surface-box text-xs gap-1">
-                <div class="min-w-0">
-                  <span class="font-semibold">${b.title}</span>
-                  <span class="text-[10px]" style="color:var(--ok-ink);">(کتاب)</span>
+            ${activeInProgressMedia.slice(0, 6).map(m => {
+              const tMeta = MEDIA_TYPES[m.type] || MEDIA_TYPES.movie;
+              const pct = calcMediaProgress(m);
+              const d = m.details || {};
+              return `
+                <div class="flex items-center justify-between p-2 rounded-xl surface-box text-xs gap-1">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" data-action="open-media-detail" data-id="${m.id}" class="font-semibold truncate hover:underline">${m.title}</button>
+                      <span class="text-[10px]" style="color:${tMeta.color};">(${tMeta.label})</span>
+                    </div>
+                    <div class="w-full h-1 rounded-full overflow-hidden mt-1" style="background:var(--border);">
+                      <div class="h-full rounded-full" style="width:${pct}%;background:${tMeta.color};"></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 flex-shrink-0">
+                    ${m.type === 'series' ? `
+                      <button type="button" data-action="mm-step" data-id="${m.id}" data-field="ep" data-delta="-1" class="px-1.5 rounded border" style="border-color:var(--border);">-</button>
+                      <span class="font-bold text-[11px]" style="color:var(--sky-ink);" dir="ltr">S${d.currentSeason || 1}E${d.currentEpisode || 0}</span>
+                      <button type="button" data-action="mm-step" data-id="${m.id}" data-field="ep" data-delta="1" class="px-1.5 rounded" style="background:var(--sky-bg);color:var(--sky-ink);">+</button>
+                    ` : m.type === 'book' ? `
+                      <button type="button" data-action="mm-step" data-id="${m.id}" data-field="page" data-delta="-5" class="px-1.5 rounded border" style="border-color:var(--border);">-۵</button>
+                      <span class="font-bold text-[11px]" style="color:var(--ok-ink);">ص ${toPersianDigits(d.currentPage || 0)}</span>
+                      <button type="button" data-action="mm-step" data-id="${m.id}" data-field="page" data-delta="5" class="px-1.5 rounded" style="background:var(--ok-bg);color:var(--ok-ink);">+۵</button>
+                    ` : m.type === 'webtoon' ? `
+                      <button type="button" data-action="mm-step" data-id="${m.id}" data-field="chapter" data-delta="-1" class="px-1.5 rounded border" style="border-color:var(--border);">-</button>
+                      <span class="font-bold text-[11px]" style="color:var(--warn-ink);">ف ${toPersianDigits(d.currentChapter || 0)}</span>
+                      <button type="button" data-action="mm-step" data-id="${m.id}" data-field="chapter" data-delta="1" class="px-1.5 rounded" style="background:var(--warn-bg);color:var(--warn-ink);">+۱</button>
+                    ` : ''}
+                    <button type="button" data-action="mm-complete-quick" data-id="${m.id}" title="تکمیل اثر" class="p-1 rounded-lg border" style="${m.status === 'completed' ? 'background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-ink);' : 'border-color:var(--border);color:var(--muted);'}">
+                      <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1">
-                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="-5" class="px-1.5 rounded border" style="border-color:var(--border);">-۵</button>
-                  <span class="font-bold" style="color:var(--ok-ink);">ص ${toPersianDigits(b.page)}/${toPersianDigits(b.total)}</span>
-                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="5" class="px-1.5 rounded" style="background:var(--ok-bg);color:var(--ok-ink);">+۵</button>
-                  <button type="button" data-action="toggle-book-daily" data-id="${b.id}" title="اتمام کتاب" class="p-1 rounded-lg border" style="${b.status === 'خوانده شده' ? 'background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-ink);' : 'border-color:var(--border);color:var(--muted);'}">
-                    <i data-lucide="${b.status === 'خوانده شده' ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button type="button" data-action="drop-book" data-id="${b.id}" title="دراپ (نصفه رها کردن)" class="px-1.5 py-0.5 rounded-lg text-[10px] font-bold" style="background:var(--danger-bg);color:var(--danger-ink);">دراپ</button>
-                </div>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
+            ${dayPlans.length === 0 && activeInProgressMedia.length === 0 ? '<p class="text-xs text-muted text-center py-2">هنوز اثری برای امروز برنامه‌ریزی نشده است.</p>' : ''}
           </div>
         </section>
 
@@ -2115,161 +2618,380 @@ function renderShoppingView() {
   `;
 }
 
-function renderMoviesView() {
-  document.getElementById('view-title').textContent = 'لیست فیلم و سریال';
-  document.getElementById('view-subtitle').textContent = 'تاریخ شروع و پایان، ژانرها، فصل و قسمت سریال‌ها';
-  const movies = state.media.filter(m => m.type === 'فیلم');
-  const series = state.media.filter(m => m.type === 'سریال');
-  const mediaTags = getTagsByCat('media');
+/* ================= MY MEDIA LIBRARY & TRACKER ================= */
+let mediaFilterState = {
+  search: '',
+  type: 'all',
+  status: 'all',
+  genre: 'all',
+  year: '',
+  minRating: 0,
+  listId: 'all',
+  favOnly: false,
+  sortBy: 'lastActivityAt'
+};
 
-  document.getElementById('app-view').innerHTML = `
-    <div class="pastel-card p-5 mb-5 max-w-4xl space-y-3">
-      <div class="flex flex-wrap gap-2">
-        <input id="media-title" type="text" placeholder="نام فیلم یا سریال..." class="flex-1 min-w-[150px] px-3 py-2 rounded-xl border text-xs">
-        <select id="media-type" class="px-3 py-2 rounded-xl border text-xs">
-          <option value="سریال">سریال</option>
-          <option value="فیلم">فیلم</option>
-        </select>
-      </div>
-      <div class="flex flex-wrap items-center gap-3 text-xs">
-        <span class="font-bold text-muted">تاریخ شروع:</span>
-        ${renderJalaliPickerHTML('media-start', TODAY_ISO)}
-        <label class="flex items-center gap-1 cursor-pointer"><input id="media-has-end" type="checkbox" class="rounded"><span>تاریخ پایان:</span></label>
-        ${renderJalaliPickerHTML('media-end', TODAY_ISO)}
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-muted font-bold">ژانرها:</span>
-          ${mediaTags.map(tg => `<label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border cursor-pointer" style="border-color:var(--border);"><input type="checkbox" class="view-genre-chk" value="${tg.name}"><span>${tg.name}</span></label>`).join('')}
-        </div>
-        <button type="button" id="add-media-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
-      </div>
-    </div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl">
-      <section class="pastel-card p-5">
-        <h2 class="font-extrabold text-sm mb-3" style="color:var(--brand-ink);">فیلم‌ها</h2>
-        <div class="space-y-2">
-          ${movies.map(m => `
-            <div class="p-3 rounded-xl surface-box text-xs space-y-1.5">
-              <div class="flex justify-between items-center">
-                <span class="font-bold">${m.title}</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" data-action="edit-dates" data-kind="media" data-id="${m.id}" class="p-1 rounded border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3 h-3"></i></button>
-                  <button type="button" data-action="toggle-watched" data-id="${m.id}" class="px-2.5 py-1 rounded-full font-bold" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--brand-bg);color:var(--brand-ink);'}">${m.watched ? 'دیده شده ✓' : 'دیده نشده'}</button>
-                  <button type="button" data-action="drop-media" data-id="${m.id}" class="px-2 py-1 rounded-full font-bold" style="${m.dropped ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}">${m.dropped ? 'دراپ‌شده' : 'دراپ'}</button>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-1.5 text-[10px] text-muted">
-                ${m.startDate ? `<span>شروع: ${formatJalaliShort(m.startDate)}</span>` : ''}
-                ${m.endDate ? `<span>· پایان: ${formatJalaliShort(m.endDate)}</span>` : ''}
-                ${(m.genres || []).map(g => `<span class="px-1.5 rounded border" style="border-color:var(--border);">${g}</span>`).join('')}
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      </section>
-      <section class="pastel-card p-5">
-        <h2 class="font-extrabold text-sm mb-3" style="color:var(--sky-ink);">سریال‌ها</h2>
-        <div class="space-y-2">
-          ${series.map(m => `
-            <div class="p-3 rounded-xl surface-box text-xs space-y-2">
-              <div class="flex justify-between items-center">
-                <span class="font-bold">${m.title}</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" data-action="edit-dates" data-kind="media" data-id="${m.id}" class="p-1 rounded border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3 h-3"></i></button>
-                  <button type="button" data-action="toggle-watched" data-id="${m.id}" class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="${m.watched ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--card);border:1px solid var(--border);'}">${m.watched ? 'تمام شد ✓' : 'در حال تماشا'}</button>
-                  <button type="button" data-action="drop-media" data-id="${m.id}" class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="${m.dropped ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}">${m.dropped ? 'دراپ‌شده' : 'دراپ'}</button>
-                </div>
-              </div>
-              <div class="flex items-center justify-between flex-wrap gap-1">
-                <div class="text-[10px] text-muted">
-                  ${m.startDate ? `شروع: ${formatJalaliShort(m.startDate)}` : ''} ${m.endDate ? `· پایان: ${formatJalaliShort(m.endDate)}` : ''}
-                </div>
-                <div class="flex items-center gap-1">
-                  <button type="button" data-action="media-season" data-id="${m.id}" data-delta="-1" class="px-1.5 rounded border" style="border-color:var(--border);">-</button>
-                  <span class="font-bold" style="color:var(--brand-ink);" dir="ltr">S${m.season}</span>
-                  <button type="button" data-action="media-season" data-id="${m.id}" data-delta="1" class="px-1.5 rounded" style="background:var(--brand-bg);color:var(--brand-ink);">+</button>
-                  <span class="mx-1">·</span>
-                  <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="-1" class="px-1.5 rounded border" style="border-color:var(--border);">-</button>
-                  <span class="font-bold" style="color:var(--sky-ink);" dir="ltr">E${m.episode}</span>
-                  <button type="button" data-action="media-ep" data-id="${m.id}" data-delta="1" class="px-1.5 rounded" style="background:var(--sky-bg);color:var(--sky-ink);">+</button>
-                </div>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      </section>
-    </div>
-  `;
+function getFilteredMediaItems() {
+  const q = (mediaFilterState.search || '').trim().toLowerCase();
+  let items = (state.mediaItems || []).filter(item => {
+    if (q) {
+      const hay = `${item.title || ''} ${item.altTitle || ''} ${item.creator || ''} ${(item.genres || []).join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (mediaFilterState.type !== 'all' && item.type !== mediaFilterState.type) return false;
+    if (mediaFilterState.status !== 'all' && item.status !== mediaFilterState.status) return false;
+    if (mediaFilterState.genre !== 'all' && !(item.genres || []).includes(mediaFilterState.genre)) return false;
+    if (mediaFilterState.year && String(item.releaseYear || '') !== String(mediaFilterState.year).trim()) return false;
+    if (mediaFilterState.minRating > 0 && Number(item.rating || 0) < mediaFilterState.minRating) return false;
+    if (mediaFilterState.favOnly && !item.isFavorite) return false;
+    if (mediaFilterState.listId !== 'all') {
+      const eff = getItemEffectiveLists(item);
+      if (!eff.includes(mediaFilterState.listId)) return false;
+    }
+    return true;
+  });
+
+  const sb = mediaFilterState.sortBy;
+  items.sort((a, b) => {
+    if (sb === 'title') return (a.title || '').localeCompare(b.title || '', 'fa');
+    if (sb === 'rating') return Number(b.rating || 0) - Number(a.rating || 0);
+    if (sb === 'progress') return calcMediaProgress(b) - calcMediaProgress(a);
+    if (sb === 'addedDate') return (b.addedDate || '').localeCompare(a.addedDate || '');
+    if (sb === 'startDate') return (b.startDate || '').localeCompare(a.startDate || '');
+    if (sb === 'endDate') return (b.endDate || '').localeCompare(a.endDate || '');
+    return Number(b.lastActivityAt || 0) - Number(a.lastActivityAt || 0);
+  });
+  return items;
 }
 
-function renderBooksView() {
-  document.getElementById('view-title').textContent = 'لیست کتاب';
-  document.getElementById('view-subtitle').textContent = 'پیگیری صفحات خوانده‌شده، تاریخ شروع و پایان مطالعه';
-  const bookTags = getTagsByCat('media');
+function getMediaStats(range = 'all') {
+  const all = state.mediaItems || [];
+  const todayJ = isoToJalali(TODAY_ISO);
+  const weekStart = addDaysISO(TODAY_ISO, -6);
+  const inRange = (iso) => {
+    if (range === 'all') return true;
+    if (!iso) return false;
+    if (range === 'week') return iso >= weekStart && iso <= TODAY_ISO;
+    const j = isoToJalali(iso);
+    if (range === 'month') return j.jy === todayJ.jy && j.jm === todayJ.jm;
+    if (range === 'year') return j.jy === todayJ.jy;
+    return true;
+  };
+  const scoped = range === 'all' ? all : all.filter(m => inRange(m.endDate || m.startDate || m.addedDate));
+  const completedInMonth = all.filter(m => m.status === 'completed' && m.endDate && isoToJalali(m.endDate).jy === todayJ.jy && isoToJalali(m.endDate).jm === todayJ.jm).length;
+  const completedInYear = all.filter(m => m.status === 'completed' && m.endDate && isoToJalali(m.endDate).jy === todayJ.jy).length;
+  const rated = scoped.filter(m => Number(m.rating || 0) > 0);
+  const avgRating = rated.length ? (rated.reduce((a, b) => a + Number(b.rating || 0), 0) / rated.length).toFixed(1) : '—';
+  const totalPagesRead = scoped.filter(m => m.type === 'book').reduce((a, b) => a + Number((b.details && b.details.currentPage) || 0), 0);
+  const totalMoviesWatched = scoped.filter(m => m.type === 'movie' && m.status === 'completed').length;
+  const totalSeriesEps = scoped.filter(m => m.type === 'series').reduce((a, b) => {
+    const d = b.details || {};
+    if (b.status === 'completed') return a + Number(d.totalEpisodes || 0);
+    return a + Number(d.currentEpisode || 0);
+  }, 0);
 
-  document.getElementById('app-view').innerHTML = `
-    <section class="pastel-card p-5 max-w-3xl">
-      <div class="space-y-2.5 mb-5 p-3.5 rounded-2xl surface-box">
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <input id="book-title" type="text" placeholder="نام کتاب..." class="sm:col-span-4 px-3 py-2 rounded-xl border text-xs">
-          <input id="book-author" type="text" placeholder="نویسنده..." class="sm:col-span-3 px-3 py-2 rounded-xl border text-xs">
-          <select id="book-tag" class="sm:col-span-3 px-2 py-2 rounded-xl border text-xs">
-            ${bookTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
-          </select>
-          <input id="book-total" type="number" min="1" placeholder="کل صفحات" value="250" class="sm:col-span-2 px-2 py-2 rounded-xl border text-xs">
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-bold text-muted">شروع:</span>
-            ${renderJalaliPickerHTML('book-start', TODAY_ISO)}
-            <label class="flex items-center gap-1 cursor-pointer"><input id="book-has-end" type="checkbox" class="rounded"><span>پایان:</span></label>
-            ${renderJalaliPickerHTML('book-end', TODAY_ISO)}
+  return {
+    total: scoped.length,
+    moviesWatched: totalMoviesWatched,
+    seriesCompleted: scoped.filter(m => m.type === 'series' && m.status === 'completed').length,
+    booksRead: scoped.filter(m => m.type === 'book' && m.status === 'completed').length,
+    inProgress: scoped.filter(m => m.status === 'in_progress').length,
+    dropped: scoped.filter(m => m.status === 'dropped').length,
+    wantToStart: scoped.filter(m => m.status === 'want_to_start').length,
+    totalPagesRead,
+    totalMoviesAndEps: totalMoviesWatched + totalSeriesEps,
+    avgRating,
+    completedInMonth,
+    completedInYear
+  };
+}
+
+function renderMyMediaView() {
+  document.getElementById('view-title').textContent = 'کتابخانه رسانه (My Media)';
+  document.getElementById('view-subtitle').textContent = 'مدیریت یکپارچه فیلم، سریال، کتاب و وب‌تون با پیگیری پیشرفت و لیست‌های شخصی';
+
+  const prefs = state.mediaPrefs || { viewMode: 'grid', tab: 'library', statsRange: 'all' };
+  const tab = prefs.tab || 'library';
+  const viewMode = prefs.viewMode || 'grid';
+  const allGenres = Array.from(new Set([
+    ...getTagsByCat('media').map(t => t.name),
+    ...(state.mediaItems || []).flatMap(m => m.genres || [])
+  ]));
+  const filtered = getFilteredMediaItems();
+  const stats = getMediaStats(prefs.statsRange || 'all');
+
+  const tabsHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+      <div class="flex flex-wrap gap-1.5 p-1 rounded-2xl surface-box text-xs font-bold">
+        <button type="button" data-action="mm-set-tab" data-tab="library" class="px-3.5 py-2 rounded-xl ${tab === 'library' ? 'text-white' : 'text-muted'}" style="${tab === 'library' ? 'background:var(--brand-solid);' : ''}">کتابخانه (${toPersianDigits((state.mediaItems || []).length)})</button>
+        <button type="button" data-action="mm-set-tab" data-tab="stats" class="px-3.5 py-2 rounded-xl ${tab === 'stats' ? 'text-white' : 'text-muted'}" style="${tab === 'stats' ? 'background:var(--brand-solid);' : ''}">داشبورد و آمار</button>
+        <button type="button" data-action="mm-set-tab" data-tab="lists" class="px-3.5 py-2 rounded-xl ${tab === 'lists' ? 'text-white' : 'text-muted'}" style="${tab === 'lists' ? 'background:var(--brand-solid);' : ''}">لیست‌های شخصی (${toPersianDigits((state.mediaLists || []).length)})</button>
+        <button type="button" data-action="mm-set-tab" data-tab="history" class="px-3.5 py-2 rounded-xl ${tab === 'history' ? 'text-white' : 'text-muted'}" style="${tab === 'history' ? 'background:var(--brand-solid);' : ''}">تاریخچه فعالیت</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" data-action="mm-export" class="px-3 py-2 rounded-xl surface-box text-xs font-bold flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5"></i> خروجی</button>
+        <label class="px-3 py-2 rounded-xl surface-box text-xs font-bold flex items-center gap-1 cursor-pointer">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> بازیابی
+          <input id="mm-import-input" type="file" accept=".json" class="hidden">
+        </label>
+        <button type="button" data-action="open-media-new" class="px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5" style="background:var(--brand-solid);"><i data-lucide="plus" class="w-4 h-4"></i> افزودن اثر جدید</button>
+      </div>
+    </div>
+  `;
+
+  let bodyHTML = '';
+
+  if (tab === 'stats') {
+    const r = prefs.statsRange || 'all';
+    bodyHTML = `
+      <div class="pastel-card p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="bar-chart-3" class="w-5 h-5" style="color:var(--brand-ink);"></i> آمار و وضعیت کتابخانه</h2>
+          <div class="flex gap-1 p-1 rounded-xl surface-box text-xs font-bold">
+            ${[['all', 'همه زمان‌ها'], ['year', 'امسال'], ['month', 'این ماه'], ['week', 'این هفته']].map(([k, lbl]) => `
+              <button type="button" data-action="mm-stats-range" data-range="${k}" class="px-3 py-1 rounded-lg ${r === k ? 'text-white' : 'text-muted'}" style="${r === k ? 'background:var(--brand-solid);' : ''}">${lbl}</button>
+            `).join('')}
           </div>
-          <button type="button" id="add-book-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">افزودن</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
+          ${[
+            ['کل آثار ثبت‌شده', stats.total, 'var(--brand-ink)', 'library'],
+            ['در حال مشاهده/مطالعه', stats.inProgress, 'var(--sky-ink)', 'play-circle'],
+            ['در لیست انتظار', stats.wantToStart, 'var(--warn-ink)', 'bookmark'],
+            ['فیلم‌های دیده‌شده', stats.moviesWatched, 'var(--brand-ink)', 'film'],
+            ['سریال‌های تمام‌شده', stats.seriesCompleted, 'var(--sky-ink)', 'tv'],
+            ['کتاب‌های خوانده‌شده', stats.booksRead, 'var(--ok-ink)', 'book-open'],
+            ['آثار رهاشده (Dropped)', stats.dropped, 'var(--danger-ink)', 'x-circle'],
+            ['مجموع صفحات خوانده‌شده', stats.totalPagesRead, 'var(--ok-ink)', 'file-text'],
+            ['فیلم و قسمت‌های دیده‌شده', stats.totalMoviesAndEps, 'var(--sky-ink)', 'clapperboard'],
+            ['میانگین امتیاز شخصی', stats.avgRating, 'var(--warn-ink)', 'star'],
+            ['تکمیل‌شده در ماه جاری', stats.completedInMonth, 'var(--ok-ink)', 'calendar'],
+            ['تکمیل‌شده در سال جاری', stats.completedInYear, 'var(--brand-ink)', 'award']
+          ].map(([label, val, col, ico]) => `
+            <div class="p-3.5 rounded-2xl surface-box flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] text-muted mb-1">${label}</div>
+                <div class="text-lg font-extrabold" style="color:${col};">${toPersianDigits(val)}</div>
+              </div>
+              <i data-lucide="${ico}" class="w-5 h-5 opacity-70" style="color:${col};"></i>
+            </div>
+          `).join('')}
         </div>
       </div>
-      <div class="space-y-3">
-        ${state.booksList.map(b => {
-          const pct = b.total > 0 ? Math.min(100, Math.round((b.page / b.total) * 100)) : 0;
-          return `
-            <div class="p-4 rounded-2xl surface-box space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span class="text-sm font-bold">${b.title}</span>
-                  <span class="text-xs text-muted mr-1">(${b.author || 'نامشخص'})</span>
-                  ${b.tag ? `<span class="mr-1.5 text-[10px] px-2 py-0.5 rounded-full border" style="border-color:var(--border);">${b.tag}</span>` : ''}
-                  <div class="text-[10px] text-muted mt-0.5">
-                    ${b.startDate ? `شروع: ${formatJalaliShort(b.startDate)}` : ''} ${b.endDate ? `· پایان: ${formatJalaliShort(b.endDate)}` : ''}
+    `;
+  } else if (tab === 'lists') {
+    bodyHTML = `
+      <div class="space-y-4">
+        <div class="pastel-card p-4 flex flex-wrap gap-2 items-center">
+          <input id="mm-new-list-name" type="text" placeholder="نام لیست سفارشی جدید (مثلاً: Comfort Shows یا Fantasy Books)..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border text-xs">
+          <input id="mm-new-list-color" type="color" value="#C4B5FD" class="w-10 h-9 rounded-xl border cursor-pointer">
+          <button type="button" id="mm-add-list-btn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">+ ساخت لیست</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${(state.mediaLists || []).map(lst => {
+            const count = (state.mediaItems || []).filter(m => getItemEffectiveLists(m).includes(lst.id)).length;
+            return `
+              <div class="pastel-card p-4 flex items-center justify-between gap-3">
+                <button type="button" data-action="mm-open-list" data-list-id="${lst.id}" class="text-right min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:${lst.color || '#C4B5FD'};"></span>
+                    <span class="font-extrabold text-sm truncate">${lst.faName || lst.name}</span>
+                  </div>
+                  <div class="text-[11px] text-muted mt-1">${lst.name} • ${toPersianDigits(count)} اثر</div>
+                </button>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-action="mm-open-list" data-list-id="${lst.id}" class="px-2.5 py-1 rounded-lg surface-box text-[11px] font-bold">مشاهده</button>
+                  ${!lst.isDefault ? `<button type="button" data-action="mm-delete-list" data-list-id="${lst.id}" class="p-1.5 text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  } else if (tab === 'history') {
+    const hist = state.mediaHistory || [];
+    bodyHTML = `
+      <div class="pastel-card p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-extrabold text-sm flex items-center gap-2"><i data-lucide="history" class="w-4 h-4" style="color:var(--brand-ink);"></i> تاریخچه فعالیت‌های رسانه</h2>
+          <span class="text-xs text-muted">${toPersianDigits(hist.length)} رویداد ثبت‌شده</span>
+        </div>
+        ${hist.length === 0 ? '<p class="text-xs text-muted text-center py-6">هنوز فعالیتی ثبت نشده است.</p>' : `
+          <div class="space-y-2 max-h-[60vh] overflow-y-auto">
+            ${hist.slice(0, 100).map(h => {
+              const tMeta = MEDIA_TYPES[h.mediaType] || MEDIA_TYPES.movie;
+              return `
+                <div class="p-3 rounded-xl surface-box flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ml-1.5" style="background:${tMeta.bg};color:${tMeta.color};">${tMeta.label}</span>
+                    <span class="font-bold">${h.mediaTitle}</span>
+                    <span class="text-muted mr-1.5">— ${h.action}</span>
+                  </div>
+                  <span class="text-[11px] text-muted flex-shrink-0">${h.date ? formatJalaliShort(h.date) : ''}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  } else {
+    // Library Tab
+    bodyHTML = `
+      <!-- Search, Filters & Sort -->
+      <section class="pastel-card p-4 mb-5 space-y-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 min-w-[200px]">
+            <input id="mm-search-input" type="text" value="${mediaFilterState.search}" placeholder="جست‌وجو در عنوان، عنوان جایگزین، نویسنده یا ژانر..." class="w-full px-3 py-2 rounded-xl border text-xs">
+          </div>
+          <select id="mm-filter-type" class="px-2.5 py-2 rounded-xl border text-xs">
+            <option value="all" ${mediaFilterState.type === 'all' ? 'selected' : ''}>همه نوع‌ها</option>
+            ${Object.values(MEDIA_TYPES).map(t => `<option value="${t.id}" ${mediaFilterState.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+          </select>
+          <select id="mm-filter-status" class="px-2.5 py-2 rounded-xl border text-xs">
+            <option value="all" ${mediaFilterState.status === 'all' ? 'selected' : ''}>همه وضعیت‌ها</option>
+            ${Object.values(MEDIA_STATUSES).map(s => `<option value="${s.id}" ${mediaFilterState.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+          </select>
+          <select id="mm-sort-by" class="px-2.5 py-2 rounded-xl border text-xs">
+            <option value="lastActivityAt" ${mediaFilterState.sortBy === 'lastActivityAt' ? 'selected' : ''}>مرتب‌سازی: آخرین فعالیت</option>
+            <option value="addedDate" ${mediaFilterState.sortBy === 'addedDate' ? 'selected' : ''}>تاریخ اضافه شدن</option>
+            <option value="startDate" ${mediaFilterState.sortBy === 'startDate' ? 'selected' : ''}>تاریخ شروع</option>
+            <option value="endDate" ${mediaFilterState.sortBy === 'endDate' ? 'selected' : ''}>تاریخ اتمام</option>
+            <option value="rating" ${mediaFilterState.sortBy === 'rating' ? 'selected' : ''}>امتیاز شخصی</option>
+            <option value="progress" ${mediaFilterState.sortBy === 'progress' ? 'selected' : ''}>میزان پیشرفت</option>
+            <option value="title" ${mediaFilterState.sortBy === 'title' ? 'selected' : ''}>نام اثر</option>
+          </select>
+          <div class="flex rounded-xl p-0.5 border text-xs" style="border-color:var(--border);">
+            <button type="button" data-action="mm-view-mode" data-mode="grid" class="p-1.5 rounded-lg ${viewMode === 'grid' ? 'text-white' : 'text-muted'}" style="${viewMode === 'grid' ? 'background:var(--brand-solid);' : ''}" title="نمای شبکه‌ای"><i data-lucide="layout-grid" class="w-4 h-4"></i></button>
+            <button type="button" data-action="mm-view-mode" data-mode="list" class="p-1.5 rounded-lg ${viewMode === 'list' ? 'text-white' : 'text-muted'}" style="${viewMode === 'list' ? 'background:var(--brand-solid);' : ''}" title="نمای لیستی"><i data-lucide="list" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="mm-filter-genre" class="px-2.5 py-1.5 rounded-xl border text-xs">
+            <option value="all">همه ژانرها</option>
+            ${allGenres.map(g => `<option value="${g}" ${mediaFilterState.genre === g ? 'selected' : ''}>${g}</option>`).join('')}
+          </select>
+          <select id="mm-filter-list" class="px-2.5 py-1.5 rounded-xl border text-xs">
+            <option value="all">همه لیست‌ها</option>
+            ${(state.mediaLists || []).map(l => `<option value="${l.id}" ${mediaFilterState.listId === l.id ? 'selected' : ''}>${l.faName || l.name}</option>`).join('')}
+          </select>
+          <select id="mm-filter-rating" class="px-2.5 py-1.5 rounded-xl border text-xs">
+            <option value="0" ${mediaFilterState.minRating === 0 ? 'selected' : ''}>همه امتیازها</option>
+            <option value="7" ${mediaFilterState.minRating === 7 ? 'selected' : ''}>امتیاز ۷+</option>
+            <option value="8" ${mediaFilterState.minRating === 8 ? 'selected' : ''}>امتیاز ۸+</option>
+            <option value="9" ${mediaFilterState.minRating === 9 ? 'selected' : ''}>امتیاز ۹+</option>
+          </select>
+          <input id="mm-filter-year" type="number" value="${mediaFilterState.year}" placeholder="سال انتشار..." class="w-24 px-2.5 py-1.5 rounded-xl border text-xs">
+          <button type="button" data-action="mm-toggle-fav-filter" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1" style="${mediaFilterState.favOnly ? 'background:var(--danger-bg);color:var(--danger-ink);border-color:var(--danger-ink);' : 'border-color:var(--border);color:var(--muted);'}">
+            <i data-lucide="heart" class="w-3.5 h-3.5"></i> فقط موردعلاقه‌ها
+          </button>
+          <button type="button" data-action="mm-reset-filters" class="px-2.5 py-1.5 rounded-xl surface-box text-[11px] font-bold text-muted">پاک کردن فیلترها</button>
+        </div>
+      </section>
+
+      <!-- Items Grid / List -->
+      ${filtered.length === 0 ? `
+        <div class="pastel-card p-10 text-center space-y-2">
+          <i data-lucide="library" class="w-10 h-10 mx-auto text-muted opacity-60"></i>
+          <div class="font-bold text-sm">اثری با این فیلترها پیدا نشد</div>
+          <p class="text-xs text-muted">می‌توانید اثر جدیدی اضافه کنید یا فیلترها را تغییر دهید.</p>
+        </div>
+      ` : viewMode === 'grid' ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${filtered.map(m => {
+            const tMeta = MEDIA_TYPES[m.type] || MEDIA_TYPES.movie;
+            const sMeta = MEDIA_STATUSES[m.status] || MEDIA_STATUSES.in_progress;
+            const pct = calcMediaProgress(m);
+            const d = m.details || {};
+            return `
+              <div class="pastel-card p-4 flex flex-col justify-between gap-3">
+                <div class="flex gap-3">
+                  <button type="button" data-action="open-media-detail" data-id="${m.id}" class="w-16 h-24 rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center border" style="border-color:var(--border);background:${tMeta.bg};color:${tMeta.color};">
+                    ${m.coverUrl ? `<img src="${m.coverUrl}" alt="${m.title}" class="w-full h-full object-cover">` : `<i data-lucide="${tMeta.icon}" class="w-6 h-6"></i>`}
+                  </button>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-start justify-between gap-1">
+                      <button type="button" data-action="open-media-detail" data-id="${m.id}" class="font-extrabold text-sm text-right truncate hover:underline">${m.title}</button>
+                      <button type="button" data-action="mm-toggle-fav" data-id="${m.id}" class="p-1 flex-shrink-0" style="color:${m.isFavorite ? '#E5485D' : 'var(--muted)'};"><i data-lucide="heart" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    ${m.altTitle ? `<div class="text-[10px] text-muted truncate">${m.altTitle}</div>` : ''}
+                    <div class="flex flex-wrap items-center gap-1">
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:${tMeta.bg};color:${tMeta.color};">${tMeta.label}</span>
+                      <select data-action="mm-quick-status" data-id="${m.id}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border-0 cursor-pointer" style="background:${sMeta.bg};color:${sMeta.color};">
+                        ${Object.values(MEDIA_STATUSES).map(st => `<option value="${st.id}" ${m.status === st.id ? 'selected' : ''}>${st.label}</option>`).join('')}
+                      </select>
+                      ${m.rating ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:var(--warn-bg);color:var(--warn-ink);">★ ${toPersianDigits(m.rating)}</span>` : ''}
+                    </div>
+                    <div class="text-[10px] text-muted truncate">${[m.creator, m.releaseYear].filter(Boolean).join(' • ')}</div>
+                  </div>
+                </div>
+
+                <!-- Progress & Quick Step -->
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-muted">پیشرفت: <strong style="color:var(--ink);">${toPersianDigits(pct)}٪</strong></span>
+                    <div class="flex items-center gap-1">
+                      ${m.type === 'book' ? `
+                        <button type="button" data-action="mm-step" data-id="${m.id}" data-field="page" data-delta="-5" class="px-1.5 py-0.5 rounded border text-[10px]" style="border-color:var(--border);">-۵</button>
+                        <span class="font-bold text-[10px]">ص ${toPersianDigits(d.currentPage || 0)}/${toPersianDigits(d.totalPages || 0)}</span>
+                        <button type="button" data-action="mm-step" data-id="${m.id}" data-field="page" data-delta="5" class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">+۵</button>
+                      ` : m.type === 'series' ? `
+                        <button type="button" data-action="mm-step" data-id="${m.id}" data-field="ep" data-delta="-1" class="px-1.5 py-0.5 rounded border text-[10px]" style="border-color:var(--border);">-</button>
+                        <span class="font-bold text-[10px]" dir="ltr">S${d.currentSeason || 1} E${d.currentEpisode || 0}</span>
+                        <button type="button" data-action="mm-step" data-id="${m.id}" data-field="ep" data-delta="1" class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:var(--sky-bg);color:var(--sky-ink);">+۱</button>
+                      ` : m.type === 'webtoon' ? `
+                        <button type="button" data-action="mm-step" data-id="${m.id}" data-field="chapter" data-delta="-1" class="px-1.5 py-0.5 rounded border text-[10px]" style="border-color:var(--border);">-</button>
+                        <span class="font-bold text-[10px]">فصل ${toPersianDigits(d.currentChapter || 0)}/${toPersianDigits(d.totalChapters || 0)}</span>
+                        <button type="button" data-action="mm-step" data-id="${m.id}" data-field="chapter" data-delta="1" class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:var(--warn-bg);color:var(--warn-ink);">+۱</button>
+                      ` : `
+                        <span class="text-[10px] text-muted">${d.durationMinutes ? `${toPersianDigits(d.watchedMinutes || 0)}/${toPersianDigits(d.durationMinutes)} دقیقه` : 'فیلم'}</span>
+                      `}
+                    </div>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--border);">
+                    <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${tMeta.color};"></div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="pastel-card divide-y" style="border-color:var(--border);">
+          ${filtered.map(m => {
+            const tMeta = MEDIA_TYPES[m.type] || MEDIA_TYPES.movie;
+            const sMeta = MEDIA_STATUSES[m.status] || MEDIA_STATUSES.in_progress;
+            const pct = calcMediaProgress(m);
+            return `
+              <div class="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <div class="w-9 h-12 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center" style="background:${tMeta.bg};color:${tMeta.color};">
+                    ${m.coverUrl ? `<img src="${m.coverUrl}" alt="${m.title}" class="w-full h-full object-cover">` : `<i data-lucide="${tMeta.icon}" class="w-4 h-4"></i>`}
+                  </div>
+                  <div class="min-w-0">
+                    <button type="button" data-action="open-media-detail" data-id="${m.id}" class="font-extrabold text-sm hover:underline truncate block">${m.title}</button>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:${tMeta.bg};color:${tMeta.color};">${tMeta.label}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:${sMeta.bg};color:${sMeta.color};">${sMeta.label}</span>
+                      ${m.rating ? `<span class="text-[10px] font-bold" style="color:var(--warn-ink);">★ ${toPersianDigits(m.rating)}</span>` : ''}
+                      <span class="text-[10px] text-muted">${toPersianDigits(pct)}٪</span>
+                    </div>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" data-action="edit-dates" data-kind="book" data-id="${b.id}" class="p-1.5 rounded-lg border" style="border-color:var(--border);" title="ویرایش تاریخ‌ها"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></button>
-                  <button type="button" data-action="toggle-book" data-id="${b.id}" class="px-3 py-1 rounded-full text-xs font-bold" style="${b.status === 'خوانده شده' ? 'background:var(--ok-bg);color:var(--ok-ink);' : 'background:var(--sky-bg);color:var(--sky-ink);'}">${b.status}</button>
-                  <button type="button" data-action="drop-book" data-id="${b.id}" class="px-2.5 py-1 rounded-full text-xs font-bold" style="${b.status === 'دراپ' ? 'background:#E5485D;color:#FFFFFF;' : 'background:var(--danger-bg);color:var(--danger-ink);'}">دراپ</button>
+                  <button type="button" data-action="open-media-detail" data-id="${m.id}" class="px-3 py-1.5 rounded-xl surface-box text-[11px] font-bold">جزئیات و یادداشت</button>
                 </div>
               </div>
-              <div class="w-full h-1.5 rounded-full overflow-hidden" style="background:var(--border);">
-                <div class="h-full rounded-full" style="width:${pct}%;background:var(--ok-ink);"></div>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex items-center gap-1.5">
-                  <span>صفحه:</span>
-                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="-10" class="px-2 py-0.5 rounded border" style="border-color:var(--border);">-۱۰</button>
-                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="-1" class="px-2 py-0.5 rounded border" style="border-color:var(--border);">-۱</button>
-                  <input type="number" min="0" max="${b.total}" value="${b.page}" data-action="book-page-input" data-id="${b.id}" class="w-14 px-1.5 py-0.5 rounded border text-center font-bold">
-                  <span>از ${toPersianDigits(b.total)}</span>
-                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="1" class="px-2 py-0.5 rounded font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">+۱</button>
-                  <button type="button" data-action="book-page-step" data-id="${b.id}" data-delta="10" class="px-2 py-0.5 rounded font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">+۱۰</button>
-                </div>
-                <span class="font-extrabold" style="color:var(--ok-ink);">${toPersianDigits(pct)}٪</span>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </section>
-  `;
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+  }
+
+  document.getElementById('main-content').innerHTML = tabsHTML + bodyHTML;
 }
 
 function renderLeisureView() {
@@ -2368,9 +3090,10 @@ function renderHabitsManagerView() {
 }
 
 /* ================= 8. MAIN RENDER & BINDINGS ================= */
-function renderApp() {
+function renderApp(opts = {}) {
   applyTheme(state.theme || 'dark');
   destroyCharts();
+  if (state.activeView === 'movies' || state.activeView === 'books') state.activeView = 'media';
   document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === state.activeView));
   document.getElementById('sidebar-user-label').textContent = state.user.loggedIn ? state.user.email : 'حساب شخصی';
   document.getElementById('login-btn-label').textContent = state.user.loggedIn ? 'وارد شده' : 'ورود یک‌باره';
@@ -2384,14 +3107,13 @@ function renderApp() {
   else if (state.activeView === 'yearly') renderYearlyView();
   else if (state.activeView === 'projects') renderProjectsGoalsView();
   else if (state.activeView === 'shopping') renderShoppingView();
-  else if (state.activeView === 'movies') renderMoviesView();
-  else if (state.activeView === 'books') renderBooksView();
+  else if (state.activeView === 'media') renderMyMediaView();
   else if (state.activeView === 'leisure') renderLeisureView();
   else if (state.activeView === 'habits') renderHabitsManagerView();
 
   if (window.lucide) lucide.createIcons();
   bindDynamicInputs();
-  saveState();
+  if (!opts.skipSave) saveState();
 }
 
 function bindDynamicInputs() {
@@ -2483,26 +3205,85 @@ function bindDynamicInputs() {
     renderApp();
   };
 
-  const dailyAddGenreBtn = document.getElementById('daily-add-genre-btn');
-  if (dailyAddGenreBtn) dailyAddGenreBtn.onclick = () => {
-    const g = document.getElementById('daily-genre-select').value;
-    state.dailySelectedGenres = state.dailySelectedGenres || [];
-    if (state.dailySelectedGenres.length >= 3) return showToast('حداکثر ۳ ژانر قابل انتخاب است');
-    if (!state.dailySelectedGenres.includes(g)) { state.dailySelectedGenres.push(g); renderApp(); }
-  };
-
   const dailyAddMediaBtn = document.getElementById('daily-add-media-btn');
   if (dailyAddMediaBtn) dailyAddMediaBtn.onclick = () => {
     const title = document.getElementById('daily-media-title').value.trim();
     const type = document.getElementById('daily-media-type').value;
     if (!title) return;
-    if (type === 'کتاب') {
-      state.booksList.unshift({ id: uid(), title, author: '', tag: 'رمان', status: 'در حال مطالعه', page: 0, total: 200, startDate: state.selectedDate, endDate: '' });
-    } else {
-      state.media.unshift({ id: uid(), title, type, season: 1, episode: 1, genres: [...(state.dailySelectedGenres || [])], watched: false, startDate: state.selectedDate, endDate: '' });
-    }
-    state.dailySelectedGenres = [];
+    const newItem = {
+      id: uid(), title, altTitle: '', type, status: 'in_progress', coverUrl: '', genres: [],
+      releaseYear: '', creator: '', rating: 0, description: '',
+      addedDate: state.selectedDate, startDate: state.selectedDate, endDate: '',
+      isFavorite: false, lists: [], lastActivityAt: Date.now(),
+      details: type === 'book' ? { totalPages: 200, currentPage: 0, totalVolumes: 1, currentVolume: 1 }
+        : type === 'series' ? { totalSeasons: 1, totalEpisodes: 10, currentSeason: 1, currentEpisode: 0, seasonEpisodes: [] }
+        : type === 'webtoon' ? { totalChapters: 50, currentChapter: 0, currentEpisode: 0 }
+        : { durationMinutes: 120, watchedMinutes: 0, watchDate: '' },
+      notes: { review: '', quotes: [], storyNotes: '', pros: '', cons: '', dropReason: '', loveReason: '', hasSpoiler: false }
+    };
+    state.mediaItems.unshift(newItem);
+    logMediaHistory(newItem, 'افزوده شد به کتابخانه و برنامه روز');
     renderApp();
+    showToast('اثر به کتابخانه اضافه شد');
+  };
+
+  // My Media Filter & Control Bindings
+  const mmSearch = document.getElementById('mm-search-input');
+  if (mmSearch) mmSearch.oninput = (e) => { mediaFilterState.search = e.target.value; renderMyMediaView(); if (window.lucide) lucide.createIcons(); bindDynamicInputs(); const el = document.getElementById('mm-search-input'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } };
+  const mmType = document.getElementById('mm-filter-type');
+  if (mmType) mmType.onchange = (e) => { mediaFilterState.type = e.target.value; renderApp({ skipSave: true }); };
+  const mmStatus = document.getElementById('mm-filter-status');
+  if (mmStatus) mmStatus.onchange = (e) => { mediaFilterState.status = e.target.value; renderApp({ skipSave: true }); };
+  const mmSort = document.getElementById('mm-sort-by');
+  if (mmSort) mmSort.onchange = (e) => { mediaFilterState.sortBy = e.target.value; renderApp({ skipSave: true }); };
+  const mmGenre = document.getElementById('mm-filter-genre');
+  if (mmGenre) mmGenre.onchange = (e) => { mediaFilterState.genre = e.target.value; renderApp({ skipSave: true }); };
+  const mmList = document.getElementById('mm-filter-list');
+  if (mmList) mmList.onchange = (e) => { mediaFilterState.listId = e.target.value; renderApp({ skipSave: true }); };
+  const mmRating = document.getElementById('mm-filter-rating');
+  if (mmRating) mmRating.onchange = (e) => { mediaFilterState.minRating = Number(e.target.value || 0); renderApp({ skipSave: true }); };
+  const mmYear = document.getElementById('mm-filter-year');
+  if (mmYear) mmYear.onchange = (e) => { mediaFilterState.year = e.target.value.trim(); renderApp({ skipSave: true }); };
+  document.querySelectorAll('[data-action="mm-quick-status"]').forEach(sel => {
+    sel.onchange = () => {
+      const m = (state.mediaItems || []).find(x => x.id === sel.dataset.id);
+      if (!m) return;
+      m.status = sel.value;
+      m.lastActivityAt = Date.now();
+      if (m.status === 'completed' && !m.endDate) m.endDate = TODAY_ISO;
+      if (m.status === 'in_progress' && !m.startDate) m.startDate = TODAY_ISO;
+      logMediaHistory(m, `تغییر وضعیت به ${(MEDIA_STATUSES[m.status] || {}).label || m.status}`);
+      renderApp();
+      showToast('وضعیت اثر به‌روزرسانی شد');
+    };
+  });
+  const mmAddListBtn = document.getElementById('mm-add-list-btn');
+  if (mmAddListBtn) mmAddListBtn.onclick = () => {
+    const name = (document.getElementById('mm-new-list-name')?.value || '').trim();
+    const color = document.getElementById('mm-new-list-color')?.value || '#C4B5FD';
+    if (!name) return showToast('نام لیست را وارد کنید');
+    state.mediaLists.push({ id: uid(), name, faName: name, isDefault: false, color });
+    renderApp();
+    showToast('لیست سفارشی ساخته شد');
+  };
+  const mmImportInp = document.getElementById('mm-import-input');
+  if (mmImportInp) mmImportInp.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        if (parsed && Array.isArray(parsed.mediaItems)) {
+          state.mediaItems = parsed.mediaItems;
+          if (Array.isArray(parsed.mediaLists)) state.mediaLists = parsed.mediaLists;
+          if (Array.isArray(parsed.mediaHistory)) state.mediaHistory = parsed.mediaHistory;
+          renderApp();
+          showToast('کتابخانه رسانه بازیابی شد');
+        } else showToast('فایل معتبر نیست');
+      } catch (err) { showToast('خطا در خواندن فایل'); }
+    };
+    reader.readAsText(file);
   };
 
   const dailyAddLeisureBtn = document.getElementById('daily-add-leisure-btn');
@@ -2514,17 +3295,7 @@ function bindDynamicInputs() {
     renderApp();
   };
 
-  const addMediaBtn = document.getElementById('add-media-btn');
-  if (addMediaBtn) addMediaBtn.onclick = () => {
-    const title = document.getElementById('media-title').value.trim();
-    const type = document.getElementById('media-type').value;
-    const startDate = readJalaliPickerISO('media-start');
-    const endDate = document.getElementById('media-has-end').checked ? readJalaliPickerISO('media-end') : '';
-    const genres = Array.from(document.querySelectorAll('.view-genre-chk:checked')).map(c => c.value).slice(0, 3);
-    if (!title) return;
-    state.media.unshift({ id: uid(), title, type, season: 1, episode: 1, genres, watched: !!endDate, startDate, endDate });
-    renderApp();
-  };
+
 
   const addGoalBtn = document.getElementById('add-goal-btn');
   if (addGoalBtn) addGoalBtn.onclick = () => {
@@ -2566,18 +3337,7 @@ function bindDynamicInputs() {
     renderApp();
   };
 
-  const addBookBtn = document.getElementById('add-book-btn');
-  if (addBookBtn) addBookBtn.onclick = () => {
-    const title = document.getElementById('book-title').value.trim();
-    const author = document.getElementById('book-author').value.trim();
-    const tag = document.getElementById('book-tag').value;
-    const total = Math.max(1, Number(document.getElementById('book-total').value || 200));
-    const startDate = readJalaliPickerISO('book-start');
-    const endDate = document.getElementById('book-has-end').checked ? readJalaliPickerISO('book-end') : '';
-    if (!title) return;
-    state.booksList.unshift({ id: uid(), title, author, tag, status: endDate ? 'خوانده شده' : 'در حال مطالعه', page: endDate ? total : 0, total, startDate, endDate });
-    renderApp();
-  };
+
 
   const addLeisureBtn = document.getElementById('add-leisure-btn');
   if (addLeisureBtn) addLeisureBtn.onclick = () => {
@@ -2680,6 +3440,7 @@ document.addEventListener('click', (e) => {
     document.getElementById('et-prio').value = sec.priority || 'متوسط';
     document.getElementById('et-status').value = sec.status || (sec.done ? 'done' : 'pending');
     document.getElementById('et-mins').value = Number(sec.durationMinutes || 0);
+    document.getElementById('et-date-picker').innerHTML = renderJalaliPickerHTML('et-date', sec.date || TODAY_ISO);
     document.getElementById('et-deadline-picker').innerHTML = renderJalaliPickerHTML('et-dl', sec.deadline || p.deadline || TODAY_ISO);
     document.getElementById('edit-task-modal').classList.remove('hidden');
   }
@@ -2701,6 +3462,7 @@ document.addEventListener('click', (e) => {
     document.getElementById('et-prio').value = t.priority;
     document.getElementById('et-status').value = t.status;
     document.getElementById('et-mins').value = Number(t.durationMinutes || 0);
+    document.getElementById('et-date-picker').innerHTML = renderJalaliPickerHTML('et-date', t.date || TODAY_ISO);
     document.getElementById('et-deadline-picker').innerHTML = renderJalaliPickerHTML('et-dl', t.deadline || t.date);
     document.getElementById('edit-task-modal').classList.remove('hidden');
   }
@@ -2793,6 +3555,79 @@ document.addEventListener('click', (e) => {
   else if (act === 'set-season') { state.selectedSeason = Number(actEl.dataset.idx); renderApp(); }
   else if (act === 'preview-photo') { document.getElementById('photo-modal-img').src = actEl.dataset.src; document.getElementById('photo-modal').classList.remove('hidden'); }
   else if (act === 'delete-photo') { const meta = getDailyMeta(state.selectedDate); meta.photos.splice(Number(actEl.dataset.idx), 1); renderApp(); }
+  else if (act === 'mm-set-tab') { state.mediaPrefs = state.mediaPrefs || {}; state.mediaPrefs.tab = actEl.dataset.tab; renderApp({ skipSave: true }); }
+  else if (act === 'mm-view-mode') { state.mediaPrefs = state.mediaPrefs || {}; state.mediaPrefs.viewMode = actEl.dataset.mode; renderApp(); }
+  else if (act === 'mm-stats-range') { state.mediaPrefs = state.mediaPrefs || {}; state.mediaPrefs.statsRange = actEl.dataset.range; renderApp({ skipSave: true }); }
+  else if (act === 'mm-toggle-fav-filter') { mediaFilterState.favOnly = !mediaFilterState.favOnly; renderApp({ skipSave: true }); }
+  else if (act === 'mm-reset-filters') { mediaFilterState = { search: '', type: 'all', status: 'all', genre: 'all', year: '', minRating: 0, listId: 'all', favOnly: false, sortBy: 'lastActivityAt' }; renderApp({ skipSave: true }); }
+  else if (act === 'mm-open-list') { mediaFilterState.listId = actEl.dataset.listId; state.mediaPrefs.tab = 'library'; renderApp({ skipSave: true }); }
+  else if (act === 'mm-delete-list') {
+    const lid = actEl.dataset.listId;
+    state.mediaLists = (state.mediaLists || []).filter(l => l.id !== lid);
+    (state.mediaItems || []).forEach(m => { if (m.lists) m.lists = m.lists.filter(x => x !== lid); });
+    renderApp(); showToast('لیست حذف شد');
+  }
+  else if (act === 'mm-export') {
+    const blob = new Blob([JSON.stringify({ mediaItems: state.mediaItems, mediaLists: state.mediaLists, mediaHistory: state.mediaHistory }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `my-media-backup-${TODAY_ISO}.json`; a.click();
+    showToast('فایل پشتیبان کتابخانه دانلود شد');
+  }
+  else if (act === 'mm-toggle-fav') {
+    const m = (state.mediaItems || []).find(x => x.id === actEl.dataset.id);
+    if (m) { m.isFavorite = !m.isFavorite; m.lastActivityAt = Date.now(); renderApp(); }
+  }
+  else if (act === 'mm-complete-quick') {
+    const m = (state.mediaItems || []).find(x => x.id === actEl.dataset.id);
+    if (m) {
+      m.status = m.status === 'completed' ? 'in_progress' : 'completed';
+      if (m.status === 'completed') { m.endDate = state.selectedDate || TODAY_ISO; if (m.type === 'book' && m.details) m.details.currentPage = m.details.totalPages; }
+      m.lastActivityAt = Date.now();
+      logMediaHistory(m, m.status === 'completed' ? 'تکمیل شد' : 'بازگشت به در حال انجام');
+      renderApp();
+    }
+  }
+  else if (act === 'mm-step') {
+    const m = (state.mediaItems || []).find(x => x.id === actEl.dataset.id);
+    if (!m) return;
+    const d = m.details || (m.details = {});
+    const delta = Number(actEl.dataset.delta || 1);
+    const field = actEl.dataset.field;
+    if (field === 'page') {
+      d.currentPage = Math.max(0, Math.min(Number(d.totalPages || 9999), Number(d.currentPage || 0) + delta));
+      if (d.totalPages && d.currentPage >= d.totalPages) { m.status = 'completed'; if (!m.endDate) m.endDate = TODAY_ISO; }
+      logMediaHistory(m, `مطالعه تا صفحه ${d.currentPage}`, delta, 'صفحه');
+    } else if (field === 'ep') {
+      d.currentEpisode = Math.max(0, Number(d.currentEpisode || 0) + delta);
+      logMediaHistory(m, `تماشای S${d.currentSeason || 1} E${d.currentEpisode}`, delta, 'قسمت');
+    } else if (field === 'chapter') {
+      d.currentChapter = Math.max(0, Math.min(Number(d.totalChapters || 9999), Number(d.currentChapter || 0) + delta));
+      if (d.totalChapters && d.currentChapter >= d.totalChapters) { m.status = 'completed'; if (!m.endDate) m.endDate = TODAY_ISO; }
+      logMediaHistory(m, `مطالعه فصل ${d.currentChapter}`, delta, 'فصل');
+    }
+    m.lastActivityAt = Date.now();
+    renderApp();
+  }
+  else if (act === 'open-media-new') { openMediaModal(null); }
+  else if (act === 'open-media-detail') { openMediaModal(actEl.dataset.id); }
+  else if (act === 'open-daily-pick-media') { openDailyPickMediaModal(); }
+  else if (act === 'dpm-select') {
+    const iso = state.selectedDate;
+    const goal = Math.max(1, Number(document.getElementById('dpm-goal-val')?.value || 20));
+    state.dailyMediaPlans = state.dailyMediaPlans || {};
+    state.dailyMediaPlans[iso] = state.dailyMediaPlans[iso] || [];
+    state.dailyMediaPlans[iso].push({ id: uid(), mediaId: actEl.dataset.id, goalAmount: goal, loggedAmount: 0 });
+    document.getElementById('daily-pick-media-modal').classList.add('hidden');
+    renderApp();
+    showToast('به برنامه امروز اضافه شد');
+  }
+  else if (act === 'remove-daily-plan-media') {
+    const iso = state.selectedDate;
+    if (state.dailyMediaPlans && state.dailyMediaPlans[iso]) {
+      state.dailyMediaPlans[iso] = state.dailyMediaPlans[iso].filter(p => p.id !== actEl.dataset.planId);
+      renderApp();
+    }
+  }
+  else if (act === 'open-daily-log-media') { openDailyLogMediaModal(actEl.dataset.id, actEl.dataset.planId); }
 });
 
 /* Theme Toggle Bindings */
@@ -2862,6 +3697,7 @@ document.getElementById('save-edit-task-btn').onclick = () => {
       sec.status = document.getElementById('et-status').value;
       sec.done = sec.status === 'done';
       sec.durationMinutes = Math.max(0, Number(document.getElementById('et-mins').value || 0));
+      sec.date = readJalaliPickerISO('et-date');
       sec.deadline = readJalaliPickerISO('et-dl');
       document.getElementById('edit-task-modal').classList.add('hidden');
       renderApp();
@@ -2877,6 +3713,7 @@ document.getElementById('save-edit-task-btn').onclick = () => {
     t.priority = document.getElementById('et-prio').value;
     t.status = document.getElementById('et-status').value;
     t.durationMinutes = Math.max(0, Number(document.getElementById('et-mins').value || 0));
+    t.date = readJalaliPickerISO('et-date');
     t.deadline = readJalaliPickerISO('et-dl');
     document.getElementById('edit-task-modal').classList.add('hidden');
     renderApp();
@@ -2946,6 +3783,7 @@ document.getElementById('import-json-input').onchange = (e) => {
       const parsed = JSON.parse(ev.target.result);
       if (parsed && parsed.tasks) {
         state = { ...buildInitialState(), ...parsed };
+        migrateLegacyMedia();
         renderApp();
         document.getElementById('settings-modal').classList.add('hidden');
         showToast('اطلاعات بازیابی شد');
@@ -2986,17 +3824,385 @@ document.getElementById('mob-pomo-toggle').onclick = togglePomo;
 document.getElementById('mob-pomo-log').onclick = () => logPomoTimeToTask(false);
 document.getElementById('mob-pomo-reset').onclick = resetPomo;
 
-window.addEventListener('DOMContentLoaded', () => { updatePomoUI(); renderApp(); });
+let activeMediaId = null;
+let activeMediaFav = false;
+let activeDailyLogTarget = { mediaId: '', planId: '' };
+
+function syncMediaModalSpecificFields() {
+  const t = document.getElementById('mm-type').value;
+  ['movie', 'series', 'book', 'webtoon'].forEach(k => {
+    const el = document.getElementById(`mm-specific-${k}`);
+    if (el) el.classList.toggle('hidden', k !== t);
+  });
+}
+
+function openMediaModal(id) {
+  activeMediaId = id;
+  const item = id ? (state.mediaItems || []).find(x => x.id === id) : null;
+  document.getElementById('mm-modal-title').textContent = item ? item.title : 'افزودن اثر جدید';
+  activeMediaFav = item ? !!item.isFavorite : false;
+  document.getElementById('mm-fav-btn').style.color = activeMediaFav ? '#E5485D' : 'var(--muted)';
+  document.getElementById('mm-delete-btn').classList.toggle('hidden', !item);
+  document.getElementById('mm-add-to-today-btn').classList.toggle('hidden', !item);
+
+  document.getElementById('mm-title').value = item ? item.title : '';
+  document.getElementById('mm-alt-title').value = item ? (item.altTitle || '') : '';
+  document.getElementById('mm-type').value = item ? item.type : 'movie';
+  document.getElementById('mm-status').value = item ? item.status : 'want_to_start';
+  document.getElementById('mm-rating').value = item && item.rating ? item.rating : '';
+  document.getElementById('mm-creator').value = item ? (item.creator || '') : '';
+  document.getElementById('mm-year').value = item ? (item.releaseYear || '') : '';
+  document.getElementById('mm-cover-url').value = item ? (item.coverUrl || '') : '';
+  document.getElementById('mm-desc').value = item ? (item.description || '') : '';
+
+  const prev = document.getElementById('mm-cover-preview');
+  prev.innerHTML = item && item.coverUrl ? `<img src="${item.coverUrl}" class="w-full h-full object-cover">` : `<i data-lucide="image" class="w-7 h-7 text-muted"></i>`;
+
+  const d = (item && item.details) || {};
+  document.getElementById('mm-movie-dur').value = d.durationMinutes || '';
+  document.getElementById('mm-movie-watched').value = d.watchedMinutes || '';
+  document.getElementById('mm-movie-watch-picker').innerHTML = renderJalaliPickerHTML('mm-mwatch', d.watchDate || TODAY_ISO);
+  document.getElementById('mm-series-seasons').value = d.totalSeasons || 1;
+  document.getElementById('mm-series-episodes').value = d.totalEpisodes || 10;
+  document.getElementById('mm-series-cur-s').value = d.currentSeason || 1;
+  document.getElementById('mm-series-cur-e').value = d.currentEpisode || 0;
+  document.getElementById('mm-series-ep-map').value = Array.isArray(d.seasonEpisodes) ? d.seasonEpisodes.join(', ') : '';
+  document.getElementById('mm-book-total').value = d.totalPages || 200;
+  document.getElementById('mm-book-cur').value = d.currentPage || 0;
+  document.getElementById('mm-book-vols').value = d.totalVolumes || 1;
+  document.getElementById('mm-book-cur-vol').value = d.currentVolume || 1;
+  document.getElementById('mm-wt-total').value = d.totalChapters || 50;
+  document.getElementById('mm-wt-cur-ch').value = d.currentChapter || 0;
+  document.getElementById('mm-wt-cur-ep').value = d.currentEpisode || 0;
+
+  const knownGenres = getTagsByCat('media').map(t => t.name);
+  const itemGenres = item ? (item.genres || []) : [];
+  document.getElementById('mm-genres-box').innerHTML = knownGenres.map(g => `
+    <label class="inline-flex items-center gap-1 px-2 py-1 rounded-full border cursor-pointer text-[11px]" style="border-color:var(--border);">
+      <input type="checkbox" value="${g}" class="mm-genre-chk" ${itemGenres.includes(g) ? 'checked' : ''}>
+      <span>${g}</span>
+    </label>
+  `).join('');
+  document.getElementById('mm-genres-custom').value = itemGenres.filter(g => !knownGenres.includes(g)).join(', ');
+
+  document.getElementById('mm-has-start').checked = !!(item && item.startDate);
+  document.getElementById('mm-start-picker').innerHTML = renderJalaliPickerHTML('mm-start', (item && item.startDate) || TODAY_ISO);
+  document.getElementById('mm-has-end').checked = !!(item && item.endDate);
+  document.getElementById('mm-end-picker').innerHTML = renderJalaliPickerHTML('mm-end', (item && item.endDate) || TODAY_ISO);
+
+  const n = (item && item.notes) || {};
+  document.getElementById('mm-spoiler').checked = !!n.hasSpoiler;
+  document.getElementById('mm-review').value = n.review || '';
+  document.getElementById('mm-story-notes').value = n.storyNotes || '';
+  document.getElementById('mm-pros').value = n.pros || '';
+  document.getElementById('mm-cons').value = n.cons || '';
+  document.getElementById('mm-love-reason').value = n.loveReason || '';
+  document.getElementById('mm-drop-reason').value = n.dropReason || '';
+  document.getElementById('mm-quotes').value = Array.isArray(n.quotes) ? n.quotes.join('\n') : '';
+
+  const itemLists = item ? (item.lists || []) : [];
+  document.getElementById('mm-lists-checkboxes').innerHTML = (state.mediaLists || []).map(l => `
+    <label class="flex items-center gap-2 p-2.5 rounded-xl surface-box cursor-pointer">
+      <input type="checkbox" value="${l.id}" class="mm-list-chk rounded" ${itemLists.includes(l.id) ? 'checked' : ''}>
+      <span class="w-2.5 h-2.5 rounded-full" style="background:${l.color || '#C4B5FD'};"></span>
+      <span class="font-bold">${l.faName || l.name}</span>
+    </label>
+  `).join('');
+
+  syncMediaModalSpecificFields();
+  document.querySelectorAll('.mm-tab-btn').forEach((b, i) => {
+    b.style.borderColor = i === 0 ? 'var(--brand-solid)' : 'transparent';
+    b.style.color = i === 0 ? 'var(--brand-ink)' : 'var(--muted)';
+  });
+  ['general', 'notes', 'lists'].forEach((k, i) => document.getElementById(`mm-pane-${k}`).classList.toggle('hidden', i !== 0));
+  document.getElementById('media-modal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+document.getElementById('mm-type').onchange = syncMediaModalSpecificFields;
+document.getElementById('close-media-modal').onclick = () => document.getElementById('media-modal').classList.add('hidden');
+document.getElementById('mm-fav-btn').onclick = () => {
+  activeMediaFav = !activeMediaFav;
+  document.getElementById('mm-fav-btn').style.color = activeMediaFav ? '#E5485D' : 'var(--muted)';
+};
+document.querySelectorAll('.mm-tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    const t = btn.dataset.mmTab;
+    document.querySelectorAll('.mm-tab-btn').forEach(b => {
+      const on = b.dataset.mmTab === t;
+      b.style.borderColor = on ? 'var(--brand-solid)' : 'transparent';
+      b.style.color = on ? 'var(--brand-ink)' : 'var(--muted)';
+    });
+    ['general', 'notes', 'lists'].forEach(k => document.getElementById(`mm-pane-${k}`).classList.toggle('hidden', k !== t));
+  };
+});
+document.getElementById('mm-cover-url').oninput = (e) => {
+  const u = e.target.value.trim();
+  document.getElementById('mm-cover-preview').innerHTML = u ? `<img src="${u}" class="w-full h-full object-cover">` : `<i data-lucide="image" class="w-7 h-7 text-muted"></i>`;
+};
+document.getElementById('mm-cover-file').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const maxW = 240;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      document.getElementById('mm-cover-url').value = dataUrl;
+      document.getElementById('mm-cover-preview').innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover">`;
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+document.getElementById('mm-delete-btn').onclick = () => {
+  if (!activeMediaId) return;
+  state.mediaItems = (state.mediaItems || []).filter(x => x.id !== activeMediaId);
+  document.getElementById('media-modal').classList.add('hidden');
+  renderApp();
+  showToast('اثر از کتابخانه حذف شد');
+};
+document.getElementById('mm-add-to-today-btn').onclick = () => {
+  if (!activeMediaId) return;
+  const iso = state.selectedDate || TODAY_ISO;
+  state.dailyMediaPlans = state.dailyMediaPlans || {};
+  state.dailyMediaPlans[iso] = state.dailyMediaPlans[iso] || [];
+  const item = state.mediaItems.find(x => x.id === activeMediaId);
+  const defGoal = item && item.type === 'book' ? 20 : item && item.type === 'movie' ? 60 : 1;
+  state.dailyMediaPlans[iso].push({ id: uid(), mediaId: activeMediaId, goalAmount: defGoal, loggedAmount: 0 });
+  document.getElementById('media-modal').classList.add('hidden');
+  state.activeView = 'daily';
+  renderApp();
+  showToast('به برنامه امروز اضافه شد');
+};
+document.getElementById('save-media-modal-btn').onclick = () => {
+  const title = document.getElementById('mm-title').value.trim();
+  if (!title) return showToast('عنوان اثر را وارد کنید');
+  const type = document.getElementById('mm-type').value;
+  const status = document.getElementById('mm-status').value;
+  const checkedGenres = Array.from(document.querySelectorAll('.mm-genre-chk:checked')).map(c => c.value);
+  const customGenres = document.getElementById('mm-genres-custom').value.split(',').map(s => s.trim()).filter(Boolean);
+  const genres = Array.from(new Set([...checkedGenres, ...customGenres]));
+  const lists = Array.from(document.querySelectorAll('.mm-list-chk:checked')).map(c => c.value);
+  const startDate = document.getElementById('mm-has-start').checked ? readJalaliPickerISO('mm-start') : '';
+  const endDate = document.getElementById('mm-has-end').checked ? readJalaliPickerISO('mm-end') : (status === 'completed' ? TODAY_ISO : '');
+
+  let details = {};
+  if (type === 'movie') {
+    details = {
+      durationMinutes: Math.max(0, Number(document.getElementById('mm-movie-dur').value || 0)),
+      watchedMinutes: Math.max(0, Number(document.getElementById('mm-movie-watched').value || 0)),
+      watchDate: readJalaliPickerISO('mm-mwatch')
+    };
+  } else if (type === 'series') {
+    const epMap = document.getElementById('mm-series-ep-map').value.split(',').map(s => Number(s.trim())).filter(n => n > 0);
+    details = {
+      totalSeasons: Math.max(1, Number(document.getElementById('mm-series-seasons').value || 1)),
+      totalEpisodes: Math.max(1, Number(document.getElementById('mm-series-episodes').value || 10)),
+      currentSeason: Math.max(1, Number(document.getElementById('mm-series-cur-s').value || 1)),
+      currentEpisode: Math.max(0, Number(document.getElementById('mm-series-cur-e').value || 0)),
+      seasonEpisodes: epMap
+    };
+  } else if (type === 'book') {
+    details = {
+      totalPages: Math.max(1, Number(document.getElementById('mm-book-total').value || 200)),
+      currentPage: Math.max(0, Number(document.getElementById('mm-book-cur').value || 0)),
+      totalVolumes: Math.max(1, Number(document.getElementById('mm-book-vols').value || 1)),
+      currentVolume: Math.max(1, Number(document.getElementById('mm-book-cur-vol').value || 1))
+    };
+  } else {
+    details = {
+      totalChapters: Math.max(1, Number(document.getElementById('mm-wt-total').value || 50)),
+      currentChapter: Math.max(0, Number(document.getElementById('mm-wt-cur-ch').value || 0)),
+      currentEpisode: Math.max(0, Number(document.getElementById('mm-wt-cur-ep').value || 0))
+    };
+  }
+
+  const notes = {
+    hasSpoiler: document.getElementById('mm-spoiler').checked,
+    review: document.getElementById('mm-review').value.trim(),
+    storyNotes: document.getElementById('mm-story-notes').value.trim(),
+    pros: document.getElementById('mm-pros').value.trim(),
+    cons: document.getElementById('mm-cons').value.trim(),
+    loveReason: document.getElementById('mm-love-reason').value.trim(),
+    dropReason: document.getElementById('mm-drop-reason').value.trim(),
+    quotes: document.getElementById('mm-quotes').value.split('\n').map(s => s.trim()).filter(Boolean)
+  };
+
+  const payload = {
+    id: activeMediaId || uid(),
+    title,
+    altTitle: document.getElementById('mm-alt-title').value.trim(),
+    type, status,
+    coverUrl: document.getElementById('mm-cover-url').value.trim(),
+    genres,
+    releaseYear: document.getElementById('mm-year').value.trim(),
+    creator: document.getElementById('mm-creator').value.trim(),
+    rating: Number(document.getElementById('mm-rating').value || 0),
+    description: document.getElementById('mm-desc').value.trim(),
+    addedDate: activeMediaId ? ((state.mediaItems.find(x => x.id === activeMediaId) || {}).addedDate || TODAY_ISO) : TODAY_ISO,
+    startDate, endDate,
+    isFavorite: activeMediaFav,
+    lists,
+    lastActivityAt: Date.now(),
+    details,
+    notes
+  };
+
+  if (activeMediaId) {
+    const idx = state.mediaItems.findIndex(x => x.id === activeMediaId);
+    if (idx >= 0) state.mediaItems[idx] = payload;
+    logMediaHistory(payload, 'به‌روزرسانی اطلاعات اثر');
+  } else {
+    state.mediaItems.unshift(payload);
+    logMediaHistory(payload, 'افزودن به کتابخانه');
+  }
+  document.getElementById('media-modal').classList.add('hidden');
+  renderApp();
+  showToast('اثر با موفقیت ذخیره شد');
+};
+
+function openDailyPickMediaModal() {
+  const renderList = (q = '') => {
+    const items = (state.mediaItems || []).filter(m => !q || m.title.toLowerCase().includes(q.toLowerCase()));
+    document.getElementById('dpm-list').innerHTML = items.length ? items.map(m => {
+      const tMeta = MEDIA_TYPES[m.type] || MEDIA_TYPES.movie;
+      return `<button type="button" data-action="dpm-select" data-id="${m.id}" class="w-full p-2.5 rounded-xl surface-box flex items-center justify-between text-right hover:opacity-85">
+        <span class="font-bold truncate">${m.title}</span>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold" style="background:${tMeta.bg};color:${tMeta.color};">${tMeta.label}</span>
+      </button>`;
+    }).join('') : '<p class="text-muted text-center py-3">اثری یافت نشد</p>';
+  };
+  document.getElementById('dpm-search').value = '';
+  document.getElementById('dpm-search').oninput = (e) => renderList(e.target.value);
+  renderList();
+  document.getElementById('daily-pick-media-modal').classList.remove('hidden');
+}
+document.getElementById('close-daily-pick-modal').onclick = () => document.getElementById('daily-pick-media-modal').classList.add('hidden');
+
+function openDailyLogMediaModal(mediaId, planId) {
+  activeDailyLogTarget = { mediaId, planId };
+  const item = (state.mediaItems || []).find(x => x.id === mediaId);
+  if (!item) return;
+  const d = item.details || {};
+  document.getElementById('dlm-title').textContent = item.title;
+  if (item.type === 'book') {
+    document.getElementById('dlm-hint').textContent = `صفحه فعلی: ${toPersianDigits(d.currentPage || 0)} از ${toPersianDigits(d.totalPages || 0)}`;
+    document.getElementById('dlm-input-label').textContent = 'شماره صفحه نهایی امروز:';
+    document.getElementById('dlm-value').value = d.currentPage || 0;
+  } else if (item.type === 'series') {
+    document.getElementById('dlm-hint').textContent = `قسمت فعلی: فصل ${toPersianDigits(d.currentSeason || 1)}، قسمت ${toPersianDigits(d.currentEpisode || 0)}`;
+    document.getElementById('dlm-input-label').textContent = 'شماره قسمت نهایی امروز:';
+    document.getElementById('dlm-value').value = d.currentEpisode || 0;
+  } else if (item.type === 'webtoon') {
+    document.getElementById('dlm-hint').textContent = `فصل فعلی: ${toPersianDigits(d.currentChapter || 0)} از ${toPersianDigits(d.totalChapters || 0)}`;
+    document.getElementById('dlm-input-label').textContent = 'شماره فصل نهایی امروز:';
+    document.getElementById('dlm-value').value = d.currentChapter || 0;
+  } else {
+    document.getElementById('dlm-hint').textContent = `مدت زمان فیلم: ${toPersianDigits(d.durationMinutes || 0)} دقیقه`;
+    document.getElementById('dlm-input-label').textContent = 'دقیقه مشاهده‌شده نهایی:';
+    document.getElementById('dlm-value').value = d.watchedMinutes || 0;
+  }
+  document.getElementById('daily-log-media-modal').classList.remove('hidden');
+}
+document.getElementById('close-daily-log-modal').onclick = () => document.getElementById('daily-log-media-modal').classList.add('hidden');
+document.getElementById('save-daily-log-btn').onclick = () => {
+  const item = (state.mediaItems || []).find(x => x.id === activeDailyLogTarget.mediaId);
+  if (!item) return;
+  const val = Math.max(0, Number(document.getElementById('dlm-value').value || 0));
+  const d = item.details || (item.details = {});
+  const iso = state.selectedDate || TODAY_ISO;
+  let delta = 0;
+  if (item.type === 'book') {
+    delta = Math.max(0, val - Number(d.currentPage || 0));
+    d.currentPage = Math.min(Number(d.totalPages || 9999), val);
+    if (d.totalPages && d.currentPage >= d.totalPages) { item.status = 'completed'; item.endDate = iso; }
+    else if (item.status === 'want_to_start') { item.status = 'in_progress'; if (!item.startDate) item.startDate = iso; }
+    logMediaHistory(item, `مطالعه تا صفحه ${d.currentPage} (+${delta} صفحه)`, delta, 'صفحه');
+  } else if (item.type === 'series') {
+    delta = Math.max(0, val - Number(d.currentEpisode || 0));
+    d.currentEpisode = val;
+    if (item.status === 'want_to_start') { item.status = 'in_progress'; if (!item.startDate) item.startDate = iso; }
+    logMediaHistory(item, `تماشا تا قسمت ${d.currentEpisode}`, delta, 'قسمت');
+  } else if (item.type === 'webtoon') {
+    delta = Math.max(0, val - Number(d.currentChapter || 0));
+    d.currentChapter = Math.min(Number(d.totalChapters || 9999), val);
+    if (d.totalChapters && d.currentChapter >= d.totalChapters) { item.status = 'completed'; item.endDate = iso; }
+    logMediaHistory(item, `مطالعه تا فصل ${d.currentChapter}`, delta, 'فصل');
+  } else {
+    delta = Math.max(0, val - Number(d.watchedMinutes || 0));
+    d.watchedMinutes = val;
+    if (d.durationMinutes && val >= d.durationMinutes) { item.status = 'completed'; item.endDate = iso; d.watchDate = iso; }
+    logMediaHistory(item, `تماشا تا دقیقه ${val}`, delta, 'دقیقه');
+  }
+  item.lastActivityAt = Date.now();
+  const plans = (state.dailyMediaPlans && state.dailyMediaPlans[iso]) || [];
+  const plan = plans.find(p => p.id === activeDailyLogTarget.planId);
+  if (plan) plan.loggedAmount = Number(plan.loggedAmount || 0) + delta;
+  document.getElementById('daily-log-media-modal').classList.add('hidden');
+  renderApp();
+  showToast('پیشرفت در کتابخانه و گزارش امروز ثبت شد');
+};
+
+window.addEventListener('DOMContentLoaded', () => { updatePomoUI(); renderApp({ skipSave: true }); });
 </script>
 
 <script>
 /* ================= 9. OFFLINE-FIRST + SUPABASE SYNC & PWA ================= */
 let sbClient = null;
 let syncTimer = null;
+let isSyncing = false;
+
+const idbStore = {
+  open() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('No IDB'));
+      const req = indexedDB.open('pastel_planner_db', 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  },
+  async get(key) {
+    try {
+      const db = await this.open();
+      return await new Promise((res, rej) => {
+        const tx = db.transaction('kv', 'readonly');
+        const req = tx.objectStore('kv').get(key);
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    } catch (e) { return null; }
+  },
+  async set(key, val) {
+    try {
+      const db = await this.open();
+      await new Promise((res, rej) => {
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(val, key);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    } catch (e) {}
+  }
+};
+
+function persistLocalState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  idbStore.set(STORAGE_KEY, state);
+}
 
 function setSyncBadge(text, colorVar) {
   const el = document.getElementById('sync-status-label');
   if (el) { el.textContent = text; el.style.color = colorVar || 'var(--muted)'; }
+  const diag = document.getElementById('sb-diag-msg');
+  if (diag) { diag.textContent = text; diag.style.color = colorVar || 'var(--muted)'; }
 }
 
 function initSupabaseClient() {
@@ -3009,74 +4215,107 @@ function initSupabaseClient() {
   return false;
 }
 
-async function syncWithCloud(forcePull = false) {
+async function syncWithCloud(isStartup = false) {
+  if (isSyncing) return;
   if (!navigator.onLine) {
-    setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+    setSyncBadge(state.pendingSync ? 'آفلاین (در صف همگام‌سازی)' : 'آفلاین (ذخیره محلی)', 'var(--warn-ink)');
     return;
   }
   if (!sbClient && !initSupabaseClient()) {
-    setSyncBadge('ذخیره محلی (بدون ابر)', 'var(--muted)');
+    setSyncBadge('ذخیره محلی (Supabase تنظیم نشده)', 'var(--muted)');
     return;
   }
+  isSyncing = true;
   try {
-    const { data: { session } } = await sbClient.auth.getSession();
-    if (!session) {
-      setSyncBadge('نیاز به ورود برای همگام‌سازی', 'var(--warn-ink)');
+    const { data: { session }, error: sessErr } = await sbClient.auth.getSession();
+    if (sessErr || !session) {
+      setSyncBadge('نیاز به ورود ابری برای سینک', 'var(--warn-ink)');
+      isSyncing = false;
       return;
     }
     state.user = { email: session.user.email, loggedIn: true };
     setSyncBadge('در حال همگام‌سازی...', 'var(--sky-ink)');
 
-    const { data: remoteRow } = await sbClient
+    const { data: remoteRow, error: selErr } = await sbClient
       .from('planner_state')
       .select('data, updated_at')
       .eq('user_id', session.user.id)
       .maybeSingle();
 
-    const localUpdated = Number(state.updatedAt || 0);
-    const remoteUpdated = remoteRow ? Number(remoteRow.updated_at || 0) : 0;
-
-    if (remoteRow && remoteUpdated > localUpdated && (forcePull || !state.pendingSync)) {
-      state = { ...buildInitialState(), ...remoteRow.data, updatedAt: remoteUpdated, pendingSync: false };
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      renderApp();
-      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
+    if (selErr) {
+      setSyncBadge('خطای خواندن Supabase: ' + selErr.message, 'var(--danger-ink)');
+      isSyncing = false;
       return;
     }
 
-    const payload = { ...state };
-    delete payload.pendingSync;
-    const nowTs = Date.now();
-    const { error } = await sbClient.from('planner_state').upsert({
-      user_id: session.user.id,
-      data: payload,
-      updated_at: nowTs
-    });
-    if (!error) {
-      state.updatedAt = nowTs;
-      state.pendingSync = false;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    const localUpdated = Number(state.updatedAt || 0);
+    const remoteUpdated = remoteRow ? Number(remoteRow.updated_at || 0) : 0;
+
+    // Never overwrite unsynced offline changes! Only pull if not pendingSync and remote is newer.
+    if (remoteRow && remoteUpdated > localUpdated && !state.pendingSync) {
+      const preservedSb = { ...state.supabase };
+      state = { ...buildInitialState(), ...remoteRow.data, supabase: (remoteRow.data && remoteRow.data.supabase && remoteRow.data.supabase.url) ? remoteRow.data.supabase : preservedSb, updatedAt: remoteUpdated, pendingSync: false };
+      migrateLegacyMedia();
+      persistLocalState();
+      renderApp({ skipSave: true });
       setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
+      isSyncing = false;
+      return;
+    }
+
+    if (!remoteRow || state.pendingSync || localUpdated > remoteUpdated || !isStartup) {
+      const payload = { ...state };
+      delete payload.pendingSync;
+      const nowTs = Math.max(Date.now(), localUpdated);
+      const { error: upErr } = await sbClient.from('planner_state').upsert({
+        user_id: session.user.id,
+        data: payload,
+        updated_at: nowTs
+      }, { onConflict: 'user_id' });
+      if (!upErr) {
+        state.updatedAt = nowTs;
+        state.pendingSync = false;
+        persistLocalState();
+        setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
+      } else {
+        setSyncBadge('خطای ذخیره در Supabase: ' + upErr.message, 'var(--danger-ink)');
+      }
     } else {
-      setSyncBadge('خطای همگام‌سازی (محلی امن است)', 'var(--danger-ink)');
+      setSyncBadge('همگام با ابر ✓', 'var(--ok-ink)');
     }
   } catch (err) {
     setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+  } finally {
+    isSyncing = false;
   }
 }
 
-const origSaveState = saveState;
 saveState = function() {
   state.updatedAt = Date.now();
   state.pendingSync = true;
-  origSaveState();
+  persistLocalState();
   if (!navigator.onLine) {
     setSyncBadge('آفلاین (در صف همگام‌سازی)', 'var(--warn-ink)');
     return;
   }
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => syncWithCloud(false), 1200);
+  syncTimer = setTimeout(() => syncWithCloud(false), 900);
 };
+
+document.getElementById('save-sb-btn').onclick = async () => {
+  state.supabase.url = document.getElementById('sb-url-input').value.trim();
+  state.supabase.key = document.getElementById('sb-key-input').value.trim();
+  persistLocalState();
+  if (initSupabaseClient()) {
+    showToast('تنظیمات Supabase ذخیره شد؛ در حال اتصال...');
+    await syncWithCloud(false);
+  } else {
+    showToast('لطفاً URL و Anon Key معتبر وارد کنید');
+  }
+};
+
+document.getElementById('manual-sync-btn').onclick = () => syncWithCloud(false);
+document.getElementById('settings-sync-now-btn').onclick = () => syncWithCloud(false);
 
 // Override Login button for real Supabase Auth when configured
 document.getElementById('save-login-btn').onclick = async () => {
@@ -3091,25 +4330,33 @@ document.getElementById('save-login-btn').onclick = async () => {
         res = await sbClient.auth.signUp({ email, password });
       }
       if (res.error) { showToast(res.error.message); return; }
+      if (res.data && !res.data.session) {
+        showToast('ایمیل تایید ارسال شد؛ پس از تایید ایمیل دوباره وارد شوید');
+        return;
+      }
       state.user = { email, loggedIn: true };
       document.getElementById('login-modal').classList.add('hidden');
-      await syncWithCloud(true);
-      renderApp();
+      await syncWithCloud(false);
+      renderApp({ skipSave: true });
       showToast('ورود ابری انجام شد و همیشه متصل می‌ماند');
       return;
-    } catch (e) {}
+    } catch (e) {
+      showToast('خطا در اتصال به Supabase');
+      return;
+    }
   }
   state.user = { email, loggedIn: true };
   document.getElementById('login-modal').classList.add('hidden');
   renderApp();
-  showToast('نشست یک‌باره ذخیره شد');
+  showToast('نشست محلی ذخیره شد (برای سینک ابری رمز و Supabase را وارد کنید)');
 };
 
 document.getElementById('logout-btn').onclick = async () => {
   if (sbClient) { try { await sbClient.auth.signOut(); } catch (e) {} }
   state.user = { email: '', loggedIn: false };
   document.getElementById('login-modal').classList.add('hidden');
-  renderApp();
+  renderApp({ skipSave: true });
+  setSyncBadge('خارج شدید (ذخیره محلی)', 'var(--muted)');
   showToast('خارج شدید');
 };
 
@@ -3118,11 +4365,17 @@ window.addEventListener('online', () => {
   syncWithCloud(false);
 });
 window.addEventListener('offline', () => {
-  setSyncBadge('آفلاین (ذخیره محلی)', 'var(--warn-ink)');
+  setSyncBadge(state.pendingSync ? 'آفلاین (در صف همگام‌سازی)' : 'آفلاین (ذخیره محلی)', 'var(--warn-ink)');
 });
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  const idbSaved = await idbStore.get(STORAGE_KEY);
+  if (idbSaved && idbSaved.tasks && Number(idbSaved.updatedAt || 0) > Number(state.updatedAt || 0)) {
+    state = { ...buildInitialState(), ...idbSaved };
+    migrateLegacyMedia();
+    renderApp({ skipSave: true });
   }
   initSupabaseClient();
   syncWithCloud(true);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pastel-planner-cache-v3';
+const CACHE_NAME = 'pastel-planner-cache-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
