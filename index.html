@@ -33,6 +33,9 @@
       --danger-bg: #36171E;
       --danger-border: #E5485D;
       --danger-ink: #FF8FA0;
+      --rem-bg: #271E38;
+      --rem-border: #B388FF;
+      --rem-ink: #D8BFFF;
       --past-bg: #15171C;
     }
     [data-theme="light"] {
@@ -56,6 +59,9 @@
       --danger-bg: #FDECEF;
       --danger-border: #DF384D;
       --danger-ink: #A81C30;
+      --rem-bg: #F3ECFE;
+      --rem-border: #9366E8;
+      --rem-ink: #6234B8;
       --past-bg: #ECEEF2;
     }
     *, *::before, *::after, button, input, select, textarea, option {
@@ -361,15 +367,22 @@
   </div>
 
   <div id="edit-task-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="pastel-card max-w-md w-full p-5 max-h-[90vh] overflow-y-auto">
+    <div class="pastel-card max-w-md w-full p-4 sm:p-5 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
         <h2 class="font-extrabold text-base">ویرایش کار</h2>
         <button type="button" id="close-edit-task-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="space-y-3 text-xs">
         <div>
-          <label class="block font-bold mb-1">عنوان کار</label>
+          <label class="block font-bold mb-1">عنوان</label>
           <input id="et-title" type="text" class="w-full px-3 py-2 rounded-xl border">
+        </div>
+        <div id="et-kind-wrap">
+          <label class="block font-bold mb-1">نوع آیتم</label>
+          <select id="et-kind" class="w-full px-2.5 py-2 rounded-xl border font-bold">
+            <option value="task">تسک عادی / مولتی‌تسک (تیک‌خور)</option>
+            <option value="reminder">یادآوری / رویداد (بدون تیک، انقضای خودکار)</option>
+          </select>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
@@ -387,16 +400,16 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
-            <label class="block font-bold mb-1">تاریخ برنامه‌ریزی (نمایش در لیست):</label>
+            <label class="block font-bold mb-1">تاریخ شروع / نمایش:</label>
             <div id="et-date-picker"></div>
           </div>
           <div>
-            <label class="block font-bold mb-1">ددلاین:</label>
+            <label class="block font-bold mb-1">ددلاین / پایان:</label>
             <div id="et-deadline-picker"></div>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <div>
+          <div id="et-status-wrap">
             <label class="block font-bold mb-1">وضعیت</label>
             <select id="et-status" class="w-full px-2.5 py-2 rounded-xl border">
               <option value="pending">در انتظار</option>
@@ -410,7 +423,78 @@
             <input id="et-mins" type="number" min="0" class="w-full px-2.5 py-2 rounded-xl border">
           </div>
         </div>
+        <div id="et-subtasks-wrap" class="p-2.5 rounded-xl surface-box space-y-2">
+          <label class="block font-bold">زیرموردها (مولتی‌تسک)</label>
+          <div id="et-subtasks-list" class="space-y-1.5"></div>
+          <div class="flex gap-1.5">
+            <input id="et-new-subtask" type="text" placeholder="زیرمورد جدید..." class="flex-1 px-2.5 py-1.5 rounded-lg border text-xs">
+            <button type="button" id="et-add-subtask-btn" class="px-3 py-1.5 rounded-lg text-white font-bold text-xs" style="background:var(--brand-solid);">افزودن</button>
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">یادداشت (Note)</label>
+          <textarea id="et-note" rows="3" placeholder="توضیحات، لینک، نکات..." class="w-full px-3 py-2 rounded-xl border"></textarea>
+        </div>
         <button type="button" id="save-edit-task-btn" class="w-full py-2.5 rounded-xl text-white font-bold" style="background:var(--brand-solid);">ذخیره تغییرات</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="quick-add-task-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="pastel-card max-w-md w-full p-4 sm:p-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-extrabold text-base flex items-center gap-2"><i data-lucide="calendar-plus" class="w-4 h-4" style="color:var(--brand-ink);"></i> افزودن سریع کار / یادآوری</h2>
+        <button type="button" id="close-quick-add-modal" class="p-1 rounded-lg surface-box"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold mb-1">عنوان</label>
+          <input id="qa-title" type="text" placeholder="مثلاً: تولد دوست، فصل ۳ پروژه، امتحان..." class="w-full px-3 py-2 rounded-xl border">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">نوع آیتم</label>
+          <select id="qa-kind" class="w-full px-2.5 py-2 rounded-xl border font-bold">
+            <option value="task">تسک عادی / مولتی‌تسک (تیک‌خور)</option>
+            <option value="reminder">یادآوری / رویداد (بدون تیک، انقضای خودکار)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold mb-1">تگ نوع</label>
+            <select id="qa-type" class="w-full px-2.5 py-2 rounded-xl border"></select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">اهمیت</label>
+            <select id="qa-prio" class="w-full px-2.5 py-2 rounded-xl border">
+              <option value="بالا">بالا</option>
+              <option value="متوسط" selected>متوسط</option>
+              <option value="کم">کم</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold mb-1">تاریخ شروع:</label>
+            <div id="qa-date-picker"></div>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">ددلاین / پایان:</label>
+            <div id="qa-deadline-picker"></div>
+          </div>
+        </div>
+        <div class="p-2.5 rounded-xl surface-box space-y-2">
+          <label class="block font-bold">زیرموردها (اختیاری - مولتی‌تسک)</label>
+          <div id="qa-subtasks-list" class="space-y-1.5"></div>
+          <div class="flex gap-1.5">
+            <input id="qa-new-subtask" type="text" placeholder="زیرمورد..." class="flex-1 px-2.5 py-1.5 rounded-lg border text-xs">
+            <button type="button" id="qa-add-subtask-btn" class="px-3 py-1.5 rounded-lg text-white font-bold text-xs" style="background:var(--brand-solid);">افزودن</button>
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">یادداشت (اختیاری)</label>
+          <textarea id="qa-note" rows="2" placeholder="توضیحات..." class="w-full px-3 py-2 rounded-xl border"></textarea>
+        </div>
+        <button type="button" id="save-quick-add-btn" class="w-full py-2.5 rounded-xl text-white font-bold" style="background:var(--brand-solid);">ثبت</button>
       </div>
     </div>
   </div>
@@ -1006,6 +1090,10 @@ function buildInitialState() {
     selectedDate: TODAY_ISO,
     selectedSeason: Math.floor((isoToJalali(TODAY_ISO).jm - 1) / 3),
     selectedYear: isoToJalali(TODAY_ISO).jy,
+    taskViewMode: 'list',
+    monthlyViewMode: 'calendar',
+    monthlyRangeMode: 'jalali',
+    monthlyOffset: 0,
     focusOnlyMinutes: 0,
     dailySelectedGenres: [],
     tags: [
@@ -1285,6 +1373,11 @@ function getPriorityStyle(prio) {
   return 'background:var(--surface);color:var(--muted);';
 }
 function getTaskCardStyle(t, refISO) {
+  if (t.isReminder) {
+    const isPassed = t.date < TODAY_ISO || (refISO && t.date < refISO);
+    if (isPassed) return 'background:var(--past-bg);border-color:var(--rem-border);border-right:4px solid var(--rem-border);opacity:0.68;';
+    return 'background:var(--rem-bg);border-color:var(--rem-border);border-right:4px solid var(--rem-border);';
+  }
   if (t.status === 'done') return 'background:var(--surface);border-color:var(--border);opacity:0.7;';
   if (t.status === 'canceled') return 'background:var(--surface);border-color:var(--border);opacity:0.5;';
   const diff = t.deadline ? diffDaysISO(refISO, t.deadline) : 99;
@@ -1292,6 +1385,12 @@ function getTaskCardStyle(t, refISO) {
   if (isOverdueOrExam) return 'background:var(--danger-bg);border-color:var(--danger-border);border-right:4px solid var(--danger-border);';
   if (t.deadline && diff >= 0 && diff <= 2) return 'background:var(--warn-bg);border-color:var(--warn-border);border-right:4px solid var(--warn-border);';
   return 'background:var(--card);border-color:var(--border);';
+}
+
+const expandedTaskNotes = new Set();
+const expandedTaskSubtasks = new Set();
+function escapeHTML(str) {
+  return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 /* ================= 4. POMODORO + STOPWATCH ================= */
@@ -1525,11 +1624,287 @@ function mountPeriodCharts(days, chartPrefix) {
 let activeCharts = [];
 function destroyCharts() { activeCharts.forEach(c => { try { c.destroy(); } catch (e) {} }); activeCharts = []; }
 
+function renderTaskSubtasksAndNoteHTML(t) {
+  if (t.isProjectSec) {
+    const hasNote = !!(t.note && t.note.trim());
+    if (!hasNote) return '';
+    const noteOpen = expandedTaskNotes.has(`sec_${t.secId}`);
+    return `
+      <div class="mt-2">
+        <button type="button" data-action="toggle-task-note" data-id="sec_${t.secId}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold surface-box text-muted hover:opacity-85">
+          <i data-lucide="sticky-note" class="w-3 h-3"></i>
+          <span>یادداشت</span>
+          <i data-lucide="${noteOpen ? 'chevron-up' : 'chevron-down'}" class="w-3 h-3"></i>
+        </button>
+        ${noteOpen ? `<div class="mt-1.5 p-2 rounded-xl border text-[11px] leading-relaxed whitespace-pre-wrap" style="background:var(--surface);border-color:var(--border);">${escapeHTML(t.note)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
+  const hasSubs = subs.length > 0;
+  const hasNote = !!(t.note && t.note.trim());
+  const subOpen = expandedTaskSubtasks.has(t.id);
+  const noteOpen = expandedTaskNotes.has(t.id);
+  const doneSubs = subs.filter(s => s.done).length;
+  const subPct = hasSubs ? Math.round((doneSubs / subs.length) * 100) : 0;
+
+  if (!hasSubs && !hasNote) return '';
+
+  return `
+    <div class="mt-2 space-y-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
+        ${hasSubs ? `
+          <button type="button" data-action="toggle-task-subtasks" data-id="${t.id}" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-bold surface-box hover:opacity-85" style="color:var(--brand-ink);">
+            <i data-lucide="list-checks" class="w-3 h-3"></i>
+            <span>زیرموردها (${toPersianDigits(doneSubs)}/${toPersianDigits(subs.length)})</span>
+            <span class="w-8 h-1.5 rounded-full overflow-hidden inline-block" style="background:var(--border);"><span class="block h-full rounded-full" style="width:${subPct}%;background:var(--ok-ink);"></span></span>
+            <i data-lucide="${subOpen ? 'chevron-up' : 'chevron-down'}" class="w-3 h-3"></i>
+          </button>
+        ` : ''}
+        ${hasNote ? `
+          <button type="button" data-action="toggle-task-note" data-id="${t.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold surface-box text-muted hover:opacity-85">
+            <i data-lucide="sticky-note" class="w-3 h-3"></i>
+            <span>یادداشت</span>
+            <i data-lucide="${noteOpen ? 'chevron-up' : 'chevron-down'}" class="w-3 h-3"></i>
+          </button>
+        ` : ''}
+      </div>
+      ${hasSubs && subOpen ? `
+        <div class="p-2 rounded-xl border space-y-1.5" style="background:var(--surface);border-color:var(--border);">
+          ${subs.map(s => `
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <button type="button" data-action="toggle-subtask" data-id="${t.id}" data-sid="${s.id}" class="flex items-center gap-2 text-right flex-1 min-w-0">
+                <span class="w-4 h-4 rounded border flex items-center justify-center flex-shrink-0" style="${s.done ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
+                  ${s.done ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                </span>
+                <span class="truncate ${s.done ? 'line-through text-muted' : ''}">${escapeHTML(s.title)}</span>
+              </button>
+              <button type="button" data-action="delete-subtask" data-id="${t.id}" data-sid="${s.id}" class="text-muted hover:opacity-75 p-0.5"><i data-lucide="x" class="w-3 h-3"></i></button>
+            </div>
+          `).join('')}
+          <div class="flex gap-1.5 pt-1">
+            <input type="text" data-inline-sub-input="${t.id}" placeholder="+ افزودن زیرمورد..." class="flex-1 px-2 py-1 rounded-lg border text-[11px]">
+            <button type="button" data-action="add-inline-subtask" data-id="${t.id}" class="px-2.5 py-1 rounded-lg text-white text-[11px] font-bold" style="background:var(--brand-solid);">ثبت</button>
+          </div>
+        </div>
+      ` : ''}
+      ${hasNote && noteOpen ? `
+        <div class="p-2.5 rounded-xl border text-[11px] leading-relaxed whitespace-pre-wrap" style="background:var(--surface);border-color:var(--border);">${escapeHTML(t.note)}</div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderTaskLeadingControlHTML(t) {
+  if (t.isReminder) {
+    const isPassed = t.date < TODAY_ISO;
+    return `
+      <span title="${isPassed ? 'یادآوری گذشته' : 'یادآوری / رویداد'}" class="mt-0.5 w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--rem-bg);border:1px solid var(--rem-border);color:var(--rem-ink);">
+        <i data-lucide="${isPassed ? 'calendar-check-2' : 'bell-ring'}" class="w-3 h-3"></i>
+      </span>
+    `;
+  }
+  if (t.isProjectSec) {
+    return `
+      <button type="button" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="${t.status === 'done' ? 'pending' : 'done'}" class="mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
+        ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+      </button>
+    `;
+  }
+  return `
+    <button type="button" data-action="task-status" data-id="${t.id}" data-status="${t.status === 'done' ? 'pending' : 'done'}" class="mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
+      ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+    </button>
+  `;
+}
+
+function renderTaskBadgesHTML(t, iso) {
+  const isCarriedOver = !t.isReminder && t.date < iso;
+  const isPassedRem = t.isReminder && t.date < TODAY_ISO;
+  return `
+    <div class="flex flex-wrap items-center gap-1 mt-1.5">
+      ${t.isReminder ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background:var(--rem-bg);color:var(--rem-ink);border:1px solid var(--rem-border);">${isPassedRem ? 'یادآوری گذشته ✓' : 'یادآوری / رویداد'}</span>` : ''}
+      ${t.isProjectSec
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background:var(--sky-bg);color:var(--sky-ink);">${escapeHTML(t.projTitle)}</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold surface-box whitespace-nowrap"><span class="inline-block w-1.5 h-1.5 rounded-full ml-1" style="background:${getTagColor(t.type, 'task')}"></span>${escapeHTML(t.type)}</span>`
+      }
+      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap" style="${getPriorityStyle(t.priority)}">${t.priority}</span>
+      ${!t.isReminder ? getDeadlineBadge(t.deadline, iso) : ''}
+      ${isCarriedOver ? `<span class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold text-muted whitespace-nowrap">مانده از ${formatJalaliShort(t.date)}</span>` : ''}
+      ${!t.isReminder && t.status === 'canceled' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background:var(--danger-bg);color:var(--danger-ink);">کنسل</span>` : ''}
+    </div>
+  `;
+}
+
+function renderTaskActionsHTML(t) {
+  if (t.isProjectSec) {
+    return `
+      <button type="button" data-action="open-sec-duration" data-pid="${t.projId}" data-sid="${t.secId}" class="px-2 py-1 rounded-full surface-box text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
+        <i data-lucide="clock-3" class="w-3 h-3 text-muted"></i>${formatDuration(t.durationMinutes)}
+      </button>
+      <div class="flex items-center gap-1">
+        <button type="button" title="شروع تمرکز" data-action="open-focus" data-id="" data-pid="${t.projId}" data-sid="${t.secId}" data-title="${escapeHTML(t.title)}" class="p-1.5 rounded-lg surface-box" style="color:var(--brand-ink);"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>
+        <button type="button" title="ویرایش کار پروژه" data-action="edit-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+        <button type="button" title="تعویق به فردا" data-action="postpone-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg surface-box text-muted"><i data-lucide="clock" class="w-3.5 h-3.5"></i></button>
+        ${t.status === 'canceled'
+          ? `<button type="button" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="pending" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">بازگردانی</button>`
+          : `<button type="button" title="کنسل" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="canceled" class="p-1.5 rounded-lg surface-box" style="color:var(--danger-ink);"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>`
+        }
+        <button type="button" title="حذف تسک از پروژه" data-action="delete-proj-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+      </div>
+    `;
+  }
+  return `
+    <button type="button" data-action="open-duration" data-id="${t.id}" class="px-2 py-1 rounded-full surface-box text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
+      <i data-lucide="clock-3" class="w-3 h-3 text-muted"></i>${formatDuration(t.durationMinutes)}
+    </button>
+    <div class="flex items-center gap-1">
+      ${!t.isReminder ? `<button type="button" title="شروع تمرکز" data-action="open-focus" data-id="${t.id}" data-pid="" data-sid="" data-title="${escapeHTML(t.title)}" class="p-1.5 rounded-lg surface-box" style="color:var(--brand-ink);"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>` : ''}
+      <button type="button" title="ویرایش" data-action="edit-task" data-id="${t.id}" class="p-1.5 rounded-lg surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+      <button type="button" title="تعویق به فردا" data-action="postpone-task" data-id="${t.id}" class="p-1.5 rounded-lg surface-box text-muted"><i data-lucide="clock" class="w-3.5 h-3.5"></i></button>
+      ${!t.isReminder ? (t.status === 'canceled'
+        ? `<button type="button" data-action="task-status" data-id="${t.id}" data-status="pending" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">بازگردانی</button>`
+        : `<button type="button" title="کنسل" data-action="task-status" data-id="${t.id}" data-status="canceled" class="p-1.5 rounded-lg surface-box" style="color:var(--danger-ink);"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>`) : ''}
+      <button type="button" title="حذف" data-action="delete-task" data-id="${t.id}" class="p-1.5 rounded-lg text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+    </div>
+  `;
+}
+
+function renderTaskCollectionHTML(todos, iso, viewMode) {
+  if (todos.length === 0) {
+    return '<p class="text-xs text-muted py-4 text-center">هنوز کاری برای این روز ثبت نشده است.</p>';
+  }
+
+  if (viewMode === 'compact') {
+    return `
+      <div class="divide-y rounded-2xl border overflow-hidden" style="border-color:var(--border);">
+        ${todos.map(t => {
+          const isDone = !t.isReminder && (t.status === 'done' || t.status === 'canceled');
+          const subs = t.subtasks || [];
+          const hasNote = !!(t.note && t.note.trim());
+          return `
+            <div class="p-2 sm:px-3 transition" style="${t.isReminder ? 'background:var(--rem-bg);' : 'background:var(--card);'}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  ${renderTaskLeadingControlHTML(t)}
+                  <span class="text-xs font-bold truncate ${isDone ? 'line-through text-muted' : ''}">${escapeHTML(t.title)}</span>
+                  <span class="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] surface-box text-muted whitespace-nowrap">${escapeHTML(t.isProjectSec ? t.projTitle : t.type)}</span>
+                  ${subs.length ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold" style="background:var(--brand-bg);color:var(--brand-ink);">${toPersianDigits(subs.filter(s => s.done).length)}/${toPersianDigits(subs.length)}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  ${!t.isReminder && t.deadline ? `<span class="text-[10px] text-muted hidden sm:inline">${formatJalaliShort(t.deadline)}</span>` : ''}
+                  ${hasNote ? `<button type="button" data-action="toggle-task-note" data-id="${t.isProjectSec ? 'sec_' + t.secId : t.id}" class="p-1 rounded surface-box text-muted" title="یادداشت"><i data-lucide="sticky-note" class="w-3 h-3"></i></button>` : ''}
+                  <button type="button" data-action="${t.isProjectSec ? 'edit-sec' : 'edit-task'}" ${t.isProjectSec ? `data-pid="${t.projId}" data-sid="${t.secId}"` : `data-id="${t.id}"`} class="p-1 rounded surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                </div>
+              </div>
+              ${renderTaskSubtasksAndNoteHTML(t)}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  if (viewMode === 'cards') {
+    return `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        ${todos.map(t => {
+          const isDone = !t.isReminder && (t.status === 'done' || t.status === 'canceled');
+          return `
+            <div class="p-3 rounded-2xl border flex flex-col justify-between gap-2.5" style="${getTaskCardStyle(t, iso)}">
+              <div>
+                <div class="flex items-start gap-2">
+                  ${renderTaskLeadingControlHTML(t)}
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[13px] font-extrabold leading-snug ${isDone ? 'line-through text-muted' : ''}">${escapeHTML(t.title)}</div>
+                    ${renderTaskBadgesHTML(t, iso)}
+                  </div>
+                </div>
+                ${renderTaskSubtasksAndNoteHTML(t)}
+              </div>
+              <div class="flex items-center justify-between gap-1.5 pt-2 border-t" style="border-color:rgba(128,128,128,0.16);">
+                ${renderTaskActionsHTML(t)}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  if (viewMode === 'board') {
+    const cols = [
+      { id: 'pending', title: 'در انتظار', color: 'var(--sky-ink)', bg: 'var(--sky-bg)', items: todos.filter(t => !t.isReminder && t.status !== 'done' && t.status !== 'canceled') },
+      { id: 'done', title: 'انجام‌شده', color: 'var(--ok-ink)', bg: 'var(--ok-bg)', items: todos.filter(t => !t.isReminder && t.status === 'done') },
+      { id: 'rem', title: 'یادآوری / کنسل', color: 'var(--rem-ink)', bg: 'var(--rem-bg)', items: todos.filter(t => t.isReminder || t.status === 'canceled') }
+    ];
+    return `
+      <div class="flex lg:grid lg:grid-cols-3 gap-3 overflow-x-auto pb-2 snap-x">
+        ${cols.map(c => `
+          <div class="min-w-[260px] lg:min-w-0 snap-start p-2.5 rounded-2xl surface-box flex flex-col gap-2">
+            <div class="flex items-center justify-between px-1 pb-1.5 border-b" style="border-color:var(--border);">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-lg" style="background:${c.bg};color:${c.color};">${c.title}</span>
+              <span class="text-[11px] text-muted font-bold">${toPersianDigits(c.items.length)}</span>
+            </div>
+            <div class="space-y-2">
+              ${c.items.length === 0 ? '<p class="text-[11px] text-muted text-center py-3">خالی</p>' : c.items.map(t => {
+                const isDone = !t.isReminder && (t.status === 'done' || t.status === 'canceled');
+                return `
+                  <div class="p-2.5 rounded-xl border space-y-2" style="${getTaskCardStyle(t, iso)}">
+                    <div class="flex items-start gap-2">
+                      ${renderTaskLeadingControlHTML(t)}
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold leading-snug ${isDone ? 'line-through text-muted' : ''}">${escapeHTML(t.title)}</div>
+                        ${renderTaskBadgesHTML(t, iso)}
+                      </div>
+                    </div>
+                    ${renderTaskSubtasksAndNoteHTML(t)}
+                    <div class="flex items-center justify-between gap-1 pt-1.5 border-t" style="border-color:rgba(128,128,128,0.16);">
+                      ${renderTaskActionsHTML(t)}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  return `
+    <div class="space-y-2">
+      ${todos.map(t => {
+        const isDone = !t.isReminder && (t.status === 'done' || t.status === 'canceled');
+        return `
+          <div class="p-2.5 sm:p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style="${getTaskCardStyle(t, iso)}">
+            <div class="flex items-start gap-2 min-w-0 flex-1">
+              ${renderTaskLeadingControlHTML(t)}
+              <div class="min-w-0 flex-1">
+                <div class="text-[13px] sm:text-sm font-bold leading-snug ${isDone ? 'line-through text-muted' : ''}">${escapeHTML(t.title)}</div>
+                ${renderTaskBadgesHTML(t, iso)}
+                ${renderTaskSubtasksAndNoteHTML(t)}
+              </div>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-1.5 pt-1.5 border-t sm:border-t-0 sm:pt-0 flex-shrink-0" style="border-color:rgba(128,128,128,0.16);">
+              ${renderTaskActionsHTML(t)}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
 function renderDailyView() {
   const iso = state.selectedDate;
   const meta = getDailyMeta(iso);
 
-  const regularTasks = state.tasks.filter(t => t.date === iso || (t.date < iso && t.status !== 'done' && t.status !== 'canceled'));
+  const regularTasks = state.tasks.filter(t => {
+    if (t.isReminder) return t.date === iso;
+    return t.date === iso || (t.date < iso && t.status !== 'done' && t.status !== 'canceled');
+  });
   const projectTodoItems = [];
   state.projects.forEach(p => {
     p.sections.forEach(s => {
@@ -1540,7 +1915,8 @@ function renderDailyView() {
           isProjectSec: true, projId: p.id, secId: s.id, projTitle: p.title,
           title: s.name, date: sDate, deadline: s.deadline || p.deadline || iso,
           status: st, durationMinutes: Number(s.durationMinutes || 0),
-          type: p.tag || 'پروژه', priority: s.priority || 'متوسط', isExam: false
+          type: p.tag || 'پروژه', priority: s.priority || 'متوسط', isExam: false,
+          note: s.note || ''
         });
       }
     });
@@ -1548,9 +1924,10 @@ function renderDailyView() {
 
   const PRIO_RANK = { 'بالا': 1, 'متوسط': 2, 'کم': 3 };
   const allDailyTodos = [...regularTasks, ...projectTodoItems].sort((a, b) => {
-    const aDone = (a.status === 'done' || a.status === 'canceled') ? 1 : 0;
-    const bDone = (b.status === 'done' || b.status === 'canceled') ? 1 : 0;
+    const aDone = (!a.isReminder && (a.status === 'done' || a.status === 'canceled')) ? 1 : 0;
+    const bDone = (!b.isReminder && (b.status === 'done' || b.status === 'canceled')) ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
+    if (!!a.isReminder !== !!b.isReminder) return a.isReminder ? -1 : 1;
     const da = a.deadline || '9999-99-99';
     const db = b.deadline || '9999-99-99';
     if (da !== db) return da.localeCompare(db);
@@ -1568,6 +1945,8 @@ function renderDailyView() {
   const activeHabits = state.habits.filter(h => !h.paused);
   const taskTags = getTagsByCat('task');
   const leisureTags = getTagsByCat('leisure');
+  const taskViewMode = state.taskViewMode || 'list';
+  const checkableTodos = allDailyTodos.filter(t => !t.isReminder);
 
   document.getElementById('view-title').textContent = formatJalaliFull(iso);
   document.getElementById('view-subtitle').textContent = iso === TODAY_ISO ? 'امروز' : 'نمای روز انتخاب‌شده';
@@ -1577,6 +1956,13 @@ function renderDailyView() {
     { id: 'cloud', icon: 'cloud', label: 'ابری', color: '#8E9EAD' },
     { id: 'rain', icon: 'cloud-rain', label: 'بارانی', color: '#6FB4D8' },
     { id: 'snow', icon: 'snowflake', label: 'برفی', color: '#B9DFF2' }
+  ];
+
+  const taskViews = [
+    { id: 'list', label: 'لیستی', icon: 'list' },
+    { id: 'cards', label: 'کارتی', icon: 'layout-grid' },
+    { id: 'board', label: 'بورد', icon: 'columns-3' },
+    { id: 'compact', label: 'موردی', icon: 'table-2' }
   ];
 
   const html = `
@@ -1590,14 +1976,23 @@ function renderDailyView() {
       <div class="lg:col-span-7 space-y-3 sm:space-y-5">
         <!-- To-Do List -->
         <section class="pastel-card p-3 sm:p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-2"><i data-lucide="check-square" class="w-4 h-4 sm:w-5 sm:h-5" style="color:var(--brand-ink);"></i> کارهای امروز</h2>
-            <span class="text-[11px] sm:text-xs text-muted">${toPersianDigits(allDailyTodos.filter(t => t.status === 'done').length)} از ${toPersianDigits(allDailyTodos.length)} انجام‌شده</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-2"><i data-lucide="check-square" class="w-4 h-4 sm:w-5 sm:h-5" style="color:var(--brand-ink);"></i> کارهای امروز</h2>
+              <span class="text-[11px] text-muted">${toPersianDigits(checkableTodos.filter(t => t.status === 'done').length)} از ${toPersianDigits(checkableTodos.length)} کار انجام‌شده</span>
+            </div>
+            <div class="flex items-center gap-1 p-1 rounded-xl surface-box">
+              ${taskViews.map(v => `
+                <button type="button" data-action="set-task-view" data-mode="${v.id}" class="px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition" style="${taskViewMode === v.id ? 'background:var(--brand-solid);color:#FFFFFF;' : 'color:var(--muted);'}">
+                  <i data-lucide="${v.icon}" class="w-3 h-3"></i><span>${v.label}</span>
+                </button>
+              `).join('')}
+            </div>
           </div>
 
           <div class="p-2.5 sm:p-3 rounded-2xl surface-box space-y-2 mb-3">
             <div class="grid grid-cols-12 gap-1.5 sm:gap-2">
-              <input id="new-task-title" type="text" placeholder="عنوان کار جدید..." class="col-span-12 sm:col-span-6 px-3 py-2 rounded-xl border text-xs">
+              <input id="new-task-title" type="text" placeholder="عنوان کار یا یادآوری جدید..." class="col-span-12 sm:col-span-6 px-3 py-2 rounded-xl border text-xs">
               <select id="new-task-type" class="col-span-6 sm:col-span-3 px-2 py-2 rounded-xl border text-xs">
                 ${taskTags.map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('')}
               </select>
@@ -1608,95 +2003,41 @@ function renderDailyView() {
               </select>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="text-muted font-semibold">ددلاین:</span>
-                ${renderJalaliPickerHTML('new-task-dl', iso)}
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select id="new-task-kind" class="px-2 py-1.5 rounded-xl border text-[11px] font-bold">
+                  <option value="task">تسک (تیک‌خور)</option>
+                  <option value="reminder">یادآوری / رویداد (بدون تیک)</option>
+                </select>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-muted font-semibold">ددلاین:</span>
+                  ${renderJalaliPickerHTML('new-task-dl', iso)}
+                </div>
               </div>
-              <button type="button" id="add-task-btn" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1" style="background:var(--brand-solid);"><i data-lucide="plus" class="w-3.5 h-3.5"></i> افزودن کار</button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="toggle-new-task-extra" class="px-2.5 py-2 rounded-xl border text-[11px] font-bold text-muted flex items-center gap-1" style="background:var(--card);border-color:var(--border);">
+                  <i data-lucide="list-plus" class="w-3.5 h-3.5"></i><span>جزئیات</span>
+                </button>
+                <button type="button" id="add-task-btn" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1" style="background:var(--brand-solid);"><i data-lucide="plus" class="w-3.5 h-3.5"></i> افزودن</button>
+              </div>
+            </div>
+            <div id="new-task-extra-box" class="hidden pt-2 border-t space-y-2" style="border-color:var(--border);">
+              <div class="space-y-1.5">
+                <div id="daily-draft-subs-list" class="space-y-1"></div>
+                <div class="flex gap-1.5">
+                  <input id="daily-new-sub-input" type="text" placeholder="افزودن زیرمورد (مولتی‌تسک)..." class="flex-1 px-2.5 py-1.5 rounded-xl border text-xs">
+                  <button type="button" id="daily-add-sub-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold" style="background:var(--brand-bg);color:var(--brand-ink);">+ زیرمورد</button>
+                </div>
+              </div>
+              <textarea id="new-task-note" rows="2" placeholder="یادداشت (قابل جمع کردن در لیست)..." class="w-full px-3 py-1.5 rounded-xl border text-xs"></textarea>
             </div>
           </div>
 
-          <div class="space-y-2">
-            ${allDailyTodos.length === 0 ? '<p class="text-xs text-muted py-4 text-center">هنوز کاری برای این روز ثبت نشده است.</p>' : allDailyTodos.map(t => {
-              const isCarriedOver = t.date < iso;
-              const boxStyle = getTaskCardStyle(t, iso);
+          ${renderTaskCollectionHTML(allDailyTodos, iso, taskViewMode)}
 
-              if (t.isProjectSec) {
-                return `
-                  <div class="p-2.5 sm:p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style="${boxStyle}">
-                    <div class="flex items-start gap-2 min-w-0 flex-1">
-                      <button type="button" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="${t.status === 'done' ? 'pending' : 'done'}" class="mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
-                        ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
-                      </button>
-                      <div class="min-w-0 flex-1">
-                        <div class="text-[13px] sm:text-sm font-bold leading-snug ${t.status === 'done' || t.status === 'canceled' ? 'line-through text-muted' : ''}">${t.title}</div>
-                        <div class="flex flex-wrap items-center gap-1 mt-1.5">
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background:var(--sky-bg);color:var(--sky-ink);">${t.projTitle}</span>
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap" style="${getPriorityStyle(t.priority)}">${t.priority}</span>
-                          ${getDeadlineBadge(t.deadline, iso)}
-                          ${isCarriedOver ? `<span class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold text-muted whitespace-nowrap">مانده از ${formatJalaliShort(t.date)}</span>` : ''}
-                          ${t.status === 'canceled' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background:var(--danger-bg);color:var(--danger-ink);">کنسل</span>` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    <div class="flex items-center justify-between sm:justify-end gap-1.5 pt-1.5 border-t sm:border-t-0 sm:pt-0 flex-shrink-0" style="border-color:rgba(128,128,128,0.16);">
-                      <button type="button" data-action="open-sec-duration" data-pid="${t.projId}" data-sid="${t.secId}" class="px-2 py-1 rounded-full surface-box text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
-                        <i data-lucide="clock-3" class="w-3 h-3 text-muted"></i>${formatDuration(t.durationMinutes)}
-                      </button>
-                      <div class="flex items-center gap-1">
-                        <button type="button" title="شروع تمرکز" data-action="open-focus" data-id="" data-pid="${t.projId}" data-sid="${t.secId}" data-title="${t.title}" class="p-1.5 rounded-lg surface-box" style="color:var(--brand-ink);"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>
-                        <button type="button" title="ویرایش کار پروژه" data-action="edit-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                        <button type="button" title="تعویق به فردا" data-action="postpone-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg surface-box text-muted"><i data-lucide="clock" class="w-3.5 h-3.5"></i></button>
-                        ${t.status === 'canceled'
-                          ? `<button type="button" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="pending" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">بازگردانی</button>`
-                          : `<button type="button" title="کنسل" data-action="sec-status" data-pid="${t.projId}" data-sid="${t.secId}" data-status="canceled" class="p-1.5 rounded-lg surface-box" style="color:var(--danger-ink);"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>`
-                        }
-                        <button type="button" title="حذف تسک از پروژه" data-action="delete-proj-sec" data-pid="${t.projId}" data-sid="${t.secId}" class="p-1.5 rounded-lg text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                      </div>
-                    </div>
-                  </div>
-                `;
-              }
-
-              return `
-                <div class="p-2.5 sm:p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" style="${boxStyle}">
-                  <div class="flex items-start gap-2 min-w-0 flex-1">
-                    <button type="button" data-action="task-status" data-id="${t.id}" data-status="${t.status === 'done' ? 'pending' : 'done'}" class="mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center flex-shrink-0" style="${t.status === 'done' ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">
-                      ${t.status === 'done' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
-                    </button>
-                    <div class="min-w-0 flex-1">
-                      <div class="text-[13px] sm:text-sm font-bold leading-snug ${t.status === 'done' || t.status === 'canceled' ? 'line-through text-muted' : ''}">${t.title}</div>
-                      <div class="flex flex-wrap items-center gap-1 mt-1.5">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold surface-box whitespace-nowrap"><span class="inline-block w-1.5 h-1.5 rounded-full ml-1" style="background:${getTagColor(t.type, 'task')}"></span>${t.type}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap" style="${getPriorityStyle(t.priority)}">${t.priority}</span>
-                        ${getDeadlineBadge(t.deadline, iso)}
-                        ${isCarriedOver ? `<span class="px-2 py-0.5 rounded-full surface-box text-[10px] font-bold text-muted whitespace-nowrap">مانده از ${formatJalaliShort(t.date)}</span>` : ''}
-                        ${t.status === 'canceled' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background:var(--danger-bg);color:var(--danger-ink);">کنسل</span>` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <div class="flex items-center justify-between sm:justify-end gap-1.5 pt-1.5 border-t sm:border-t-0 sm:pt-0 flex-shrink-0" style="border-color:rgba(128,128,128,0.16);">
-                    <button type="button" data-action="open-duration" data-id="${t.id}" class="px-2 py-1 rounded-full surface-box text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
-                      <i data-lucide="clock-3" class="w-3 h-3 text-muted"></i>${formatDuration(t.durationMinutes)}
-                    </button>
-                    <div class="flex items-center gap-1">
-                      <button type="button" title="شروع تمرکز" data-action="open-focus" data-id="${t.id}" data-pid="" data-sid="" data-title="${t.title}" class="p-1.5 rounded-lg surface-box" style="color:var(--brand-ink);"><i data-lucide="timer" class="w-3.5 h-3.5"></i></button>
-                      <button type="button" title="ویرایش کار" data-action="edit-task" data-id="${t.id}" class="p-1.5 rounded-lg surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                      <button type="button" title="تعویق به فردا" data-action="postpone-task" data-id="${t.id}" class="p-1.5 rounded-lg surface-box text-muted"><i data-lucide="clock" class="w-3.5 h-3.5"></i></button>
-                      ${t.status === 'canceled'
-                        ? `<button type="button" data-action="task-status" data-id="${t.id}" data-status="pending" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background:var(--ok-bg);color:var(--ok-ink);">بازگردانی</button>`
-                        : `<button type="button" title="کنسل" data-action="task-status" data-id="${t.id}" data-status="canceled" class="p-1.5 rounded-lg surface-box" style="color:var(--danger-ink);"><i data-lucide="x-circle" class="w-3.5 h-3.5"></i></button>`
-                      }
-                      <button type="button" title="حذف" data-action="delete-task" data-id="${t.id}" class="p-1.5 rounded-lg text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
           <div class="flex flex-wrap items-center gap-3 sm:gap-4 mt-3 pt-2.5 border-t text-[10px] sm:text-[11px] text-muted" style="border-color:var(--border);">
             <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--danger-border);"></span> گذشته از ددلاین / امتحان</span>
             <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--warn-border);"></span> نزدیک ددلاین</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--rem-border);"></span> یادآوری / رویداد</span>
             <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--border);"></span> کار عادی</span>
           </div>
         </section>
@@ -2014,36 +2355,73 @@ function renderWeeklyView() {
   const weekStartISO = addDaysISO(state.selectedDate, -sel.wd);
   const days = Array.from({ length: 7 }, (_, i) => addDaysISO(weekStartISO, i));
 
-  document.getElementById('view-title').textContent = `هفته جاری — ${formatJalaliShort(days[0])} تا ${formatJalaliShort(days[6])}`;
-  document.getElementById('view-subtitle').textContent = 'جدول هفتگی، پیگیری کارها، تیک مستقیم هبیت‌ها و پیشرفت پروژه‌ها';
+  document.getElementById('view-title').textContent = `هفته — ${formatJalaliShort(days[0])} تا ${formatJalaliShort(days[6])}`;
+  document.getElementById('view-subtitle').textContent = 'برنامه‌ریزی و ویرایش مستقیم کارها، یادآوری‌ها و هبیت‌های هفته';
 
   const weekTasks = state.tasks.filter(t => days.includes(t.date));
-  const doneTasks = weekTasks.filter(t => t.status === 'done');
-  const pendingTasks = weekTasks.filter(t => t.status !== 'done' && t.status !== 'canceled');
+  const doneTasks = weekTasks.filter(t => !t.isReminder && t.status === 'done');
+  const pendingTasks = weekTasks.filter(t => (!t.isReminder && t.status !== 'done' && t.status !== 'canceled') || (t.isReminder && t.date >= TODAY_ISO));
   const activeHabits = state.habits.filter(h => !h.paused);
 
   const html = `
-    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3 mb-4 sm:mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-5 pastel-card px-3 py-2">
+      <button type="button" data-action="shift-week" data-delta="-1" class="flex items-center gap-1 text-xs font-bold text-muted hover:opacity-80"><i data-lucide="chevron-right" class="w-4 h-4"></i> هفته قبل</button>
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold" style="color:var(--brand-ink);">${formatJalaliShort(days[0])} تا ${formatJalaliShort(days[6])}</span>
+        <button type="button" data-action="reset-week" class="px-2 py-0.5 rounded-lg surface-box text-[10px] font-bold text-muted">هفته جاری</button>
+      </div>
+      <button type="button" data-action="shift-week" data-delta="1" class="flex items-center gap-1 text-xs font-bold text-muted hover:opacity-80">هفته بعد <i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 sm:gap-3 mb-4 sm:mb-6">
       ${days.map(d => {
         const j = isoToJalali(d);
         const dTasks = state.tasks.filter(t => t.date === d);
+        const dProjSecs = state.projects.flatMap(p => p.sections.filter(s => s.date === d).map(s => ({ ...s, projId: p.id, projTitle: p.title })));
         const isToday = d === TODAY_ISO;
-        const hasExamOrOverdue = dTasks.some(t => t.isExam || t.type === 'امتحان' || (t.deadline && t.deadline < TODAY_ISO && t.status !== 'done'));
-        const hasImportant = dTasks.some(t => t.priority === 'بالا' && t.status !== 'done');
+        const hasExamOrOverdue = dTasks.some(t => !t.isReminder && (t.isExam || t.type === 'امتحان' || (t.deadline && t.deadline < TODAY_ISO && t.status !== 'done')));
+        const hasImportant = dTasks.some(t => !t.isReminder && t.priority === 'بالا' && t.status !== 'done');
         const boxStyle = hasExamOrOverdue
           ? 'background:var(--danger-bg);border-color:var(--danger-border);border-top:3px solid var(--danger-border);'
           : hasImportant ? 'background:var(--warn-bg);border-color:var(--warn-border);border-top:3px solid var(--warn-border);'
           : isToday ? 'border-color:var(--brand-solid);background:var(--brand-bg);' : '';
         return `
-          <button type="button" data-action="open-day" data-iso="${d}" class="pastel-card p-2.5 sm:p-3 text-right transition flex flex-col min-h-[100px] sm:min-h-[120px]" style="${boxStyle}">
-            <div class="flex items-center justify-between w-full mb-2 pb-1.5 border-b" style="border-color:var(--border);">
-              <span class="text-xs font-bold" style="${hasExamOrOverdue ? 'color:var(--danger-ink);' : hasImportant ? 'color:var(--warn-ink);' : isToday ? 'color:var(--brand-ink);' : ''}">${j.wdName}</span>
-              <span class="text-[11px] font-extrabold text-muted">${toPersianDigits(j.jd)} ${j.mName}</span>
+          <div class="pastel-card p-2.5 text-right transition flex flex-col min-h-[120px] sm:min-h-[145px]" style="${boxStyle}">
+            <div class="flex items-center justify-between w-full mb-2 pb-1.5 border-b gap-1" style="border-color:var(--border);">
+              <button type="button" data-action="open-day" data-iso="${d}" class="text-right flex items-center gap-1 min-w-0 hover:underline">
+                <span class="text-xs font-bold truncate" style="${hasExamOrOverdue ? 'color:var(--danger-ink);' : hasImportant ? 'color:var(--warn-ink);' : isToday ? 'color:var(--brand-ink);' : ''}">${j.wdName}</span>
+                <span class="text-[10px] font-extrabold text-muted">${toPersianDigits(j.jd)} ${j.mName}</span>
+              </button>
+              <button type="button" title="افزودن به این روز" data-action="quick-add-for-date" data-iso="${d}" class="w-6 h-6 rounded-lg surface-box flex items-center justify-center flex-shrink-0 hover:opacity-80" style="color:var(--brand-ink);">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              </button>
             </div>
-            <div class="space-y-1 w-full">
-              ${dTasks.slice(0, 4).map(t => `<div class="text-[11px] truncate px-1.5 py-0.5 rounded surface-box ${t.status === 'done' ? 'line-through text-muted' : ''}">${t.title}</div>`).join('')}
+            <div class="space-y-1 w-full flex-1">
+              ${dTasks.length === 0 && dProjSecs.length === 0 ? '<div class="text-[10px] text-muted py-2 text-center opacity-60">خالی</div>' : ''}
+              ${dTasks.map(t => {
+                const isDone = !t.isReminder && t.status === 'done';
+                const isRemPassed = t.isReminder && t.date < TODAY_ISO;
+                const pillStyle = t.isReminder
+                  ? `background:var(--rem-bg);border:1px solid var(--rem-border);color:var(--rem-ink);${isRemPassed ? 'opacity:0.6;' : ''}`
+                  : isDone ? 'background:var(--surface);opacity:0.6;' : 'background:var(--surface);';
+                return `
+                  <div class="flex items-center gap-1 px-1.5 py-1 rounded-lg text-[11px]" style="${pillStyle}">
+                    ${t.isReminder
+                      ? `<i data-lucide="${isRemPassed ? 'calendar-check-2' : 'bell-ring'}" class="w-3 h-3 flex-shrink-0"></i>`
+                      : `<button type="button" data-action="task-status" data-id="${t.id}" data-status="${isDone ? 'pending' : 'done'}" class="w-3.5 h-3.5 rounded border flex items-center justify-center flex-shrink-0" style="${isDone ? 'background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink);' : 'border-color:var(--border);'}">${isDone ? '<i data-lucide="check" class="w-2.5 h-2.5"></i>' : ''}</button>`
+                    }
+                    <button type="button" data-action="edit-task" data-id="${t.id}" class="truncate flex-1 text-right font-semibold ${isDone ? 'line-through text-muted' : ''}">${escapeHTML(t.title)}</button>
+                  </div>
+                `;
+              }).join('')}
+              ${dProjSecs.map(s => `
+                <div class="flex items-center gap-1 px-1.5 py-1 rounded-lg text-[11px]" style="background:var(--sky-bg);color:var(--sky-ink);">
+                  <button type="button" data-action="sec-status" data-pid="${s.projId}" data-sid="${s.id}" data-status="${s.done ? 'pending' : 'done'}" class="w-3.5 h-3.5 rounded border flex items-center justify-center flex-shrink-0" style="border-color:var(--sky-ink);">${s.done ? '<i data-lucide="check" class="w-2.5 h-2.5"></i>' : ''}</button>
+                  <button type="button" data-action="edit-sec" data-pid="${s.projId}" data-sid="${s.id}" class="truncate flex-1 text-right font-semibold ${s.done ? 'line-through opacity-60' : ''}">${escapeHTML(s.name)}</button>
+                </div>
+              `).join('')}
             </div>
-          </button>
+          </div>
         `;
       }).join('')}
     </div>
@@ -2051,28 +2429,46 @@ function renderWeeklyView() {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5 mb-4 sm:mb-6">
       <section class="pastel-card p-3.5 sm:p-5">
         <h2 class="font-extrabold text-sm flex items-center gap-2 mb-3" style="color:var(--ok-ink);"><i data-lucide="check-circle-2" class="w-4 h-4"></i> کارهای انجام‌شده (${toPersianDigits(doneTasks.length)})</h2>
-        <div class="space-y-2">
+        <div class="space-y-2 max-h-64 overflow-y-auto">
           ${doneTasks.length === 0 ? '<p class="text-xs text-muted">موردی ثبت نشده.</p>' : doneTasks.map(t => `
             <div class="p-2.5 rounded-xl surface-box text-xs flex items-center justify-between gap-2">
               <button type="button" data-action="task-status" data-id="${t.id}" data-status="pending" class="flex items-center gap-2 text-right flex-1 min-w-0">
                 <span class="w-4 h-4 rounded flex items-center justify-center flex-shrink-0" style="background:var(--ok-bg);color:var(--ok-ink);"><i data-lucide="check" class="w-3 h-3"></i></span>
-                <span class="line-through text-muted truncate">${t.title}</span>
+                <span class="line-through text-muted truncate">${escapeHTML(t.title)}</span>
               </button>
-              <span class="text-[10px] text-muted flex-shrink-0">${formatJalaliShort(t.date)}</span>
+              <div class="flex items-center gap-1 flex-shrink-0">
+                <span class="text-[10px] text-muted">${formatJalaliShort(t.date)}</span>
+                <button type="button" data-action="edit-task" data-id="${t.id}" class="p-1 rounded surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                <button type="button" data-action="delete-task" data-id="${t.id}" class="p-1 rounded text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+              </div>
             </div>
           `).join('')}
         </div>
       </section>
       <section class="pastel-card p-3.5 sm:p-5">
-        <h2 class="font-extrabold text-sm flex items-center gap-2 mb-3" style="color:var(--warn-ink);"><i data-lucide="circle-dashed" class="w-4 h-4"></i> کارهای مانده (${toPersianDigits(pendingTasks.length)})</h2>
-        <div class="space-y-2">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-extrabold text-sm flex items-center gap-2" style="color:var(--warn-ink);"><i data-lucide="circle-dashed" class="w-4 h-4"></i> کارها و یادآوری‌های مانده (${toPersianDigits(pendingTasks.length)})</h2>
+          <button type="button" data-action="quick-add-for-date" data-iso="${days[0]}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white" style="background:var(--brand-solid);">+ افزودن</button>
+        </div>
+        <div class="space-y-2 max-h-64 overflow-y-auto">
           ${pendingTasks.length === 0 ? '<p class="text-xs text-muted">همه کارهای هفته انجام شده‌اند!</p>' : pendingTasks.map(t => `
-            <div class="p-2.5 rounded-xl surface-box text-xs flex items-center justify-between gap-2">
-              <button type="button" data-action="task-status" data-id="${t.id}" data-status="done" class="flex items-center gap-2 text-right flex-1 min-w-0">
-                <span class="w-4 h-4 rounded border inline-block flex-shrink-0" style="border-color:var(--warn-ink);"></span>
-                <span class="truncate">${t.title}</span>
-              </button>
-              <span class="text-[10px] text-muted flex-shrink-0">${formatJalaliShort(t.date)}</span>
+            <div class="p-2.5 rounded-xl text-xs flex items-center justify-between gap-2 border" style="${t.isReminder ? 'background:var(--rem-bg);border-color:var(--rem-border);' : 'background:var(--surface);border-color:var(--border);'}">
+              ${t.isReminder ? `
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                  <i data-lucide="bell-ring" class="w-3.5 h-3.5 flex-shrink-0" style="color:var(--rem-ink);"></i>
+                  <span class="truncate font-bold" style="color:var(--rem-ink);">${escapeHTML(t.title)}</span>
+                </div>
+              ` : `
+                <button type="button" data-action="task-status" data-id="${t.id}" data-status="done" class="flex items-center gap-2 text-right flex-1 min-w-0">
+                  <span class="w-4 h-4 rounded border inline-block flex-shrink-0" style="border-color:var(--warn-ink);"></span>
+                  <span class="truncate font-semibold">${escapeHTML(t.title)}</span>
+                </button>
+              `}
+              <div class="flex items-center gap-1 flex-shrink-0">
+                <span class="text-[10px] text-muted">${formatJalaliShort(t.date)}</span>
+                <button type="button" data-action="edit-task" data-id="${t.id}" class="p-1 rounded surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                <button type="button" data-action="delete-task" data-id="${t.id}" class="p-1 rounded text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+              </div>
             </div>
           `).join('')}
         </div>
@@ -2165,95 +2561,283 @@ function renderWeeklyView() {
   }
 }
 
+function getMonthlyDaysRange() {
+  const mode = state.monthlyRangeMode || 'jalali';
+  const offset = Number(state.monthlyOffset || 0);
+  if (mode === 'rolling') {
+    const startISO = addDaysISO(TODAY_ISO, -7 + offset * 28);
+    const days = Array.from({ length: 35 }, (_, i) => addDaysISO(startISO, i));
+    return { days, leadingBlanks: 0, label: `${formatJalaliShort(days[0])} تا ${formatJalaliShort(days[34])}`, sub: 'بازه ۳۵ روزه قابل جابه‌جایی' };
+  }
+  const todayJ = isoToJalali(TODAY_ISO);
+  let totalMonths = todayJ.jy * 12 + (todayJ.jm - 1) + offset;
+  const jy = Math.floor(totalMonths / 12);
+  const jm = ((totalMonths % 12) + 12) % 12 + 1;
+  const len = jalaaliMonthLength(jy, jm);
+  const days = Array.from({ length: len }, (_, i) => jalaliToISO(jy, jm, i + 1));
+  const leadingBlanks = isoToJalali(days[0]).wd;
+  return { days, leadingBlanks, label: `${J_MONTHS[jm]} ${toPersianDigits(jy)}`, sub: 'نمای کامل ماه شمسی — برای برنامه‌ریزی بلندمدت' };
+}
+
+function renderMonthlyGanttHTML(days) {
+  const firstISO = days[0];
+  const lastISO = days[days.length - 1];
+  const dayColW = 32;
+  const totalW = days.length * dayColW;
+
+  const ganttTasks = state.tasks.filter(t => {
+    const s = t.date || TODAY_ISO;
+    const e = (!t.isReminder && t.deadline && t.deadline >= s) ? t.deadline : s;
+    return e >= firstISO && s <= lastISO;
+  }).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  const ganttProjects = state.projects.filter(p => {
+    const secDates = p.sections.map(s => s.date).filter(Boolean).sort();
+    const s = secDates[0] || firstISO;
+    const e = p.deadline || secDates[secDates.length - 1] || lastISO;
+    return e >= firstISO && s <= lastISO;
+  });
+
+  const renderBarRow = (label, subLabel, startISO, endISO, colorBg, colorBorder, colorInk, pct, clickAttrs) => {
+    const sClamped = startISO < firstISO ? firstISO : startISO;
+    const eClamped = endISO > lastISO ? lastISO : endISO;
+    const startIdx = Math.max(0, days.indexOf(sClamped));
+    const endIdx = Math.max(startIdx, days.indexOf(eClamped));
+    const span = endIdx - startIdx + 1;
+    const rightPx = startIdx * dayColW + 2;
+    const widthPx = Math.max(dayColW - 4, span * dayColW - 4);
+
+    return `
+      <div class="flex items-center border-b hover:opacity-95" style="border-color:var(--border);">
+        <button type="button" ${clickAttrs} class="sticky right-0 z-10 w-36 sm:w-48 flex-shrink-0 px-2.5 py-2 text-right border-l flex items-center justify-between gap-1.5" style="background:var(--card);border-color:var(--border);">
+          <span class="text-[11px] font-bold truncate">${escapeHTML(label)}</span>
+          ${subLabel ? `<span class="text-[9px] px-1.5 py-0.5 rounded surface-box text-muted flex-shrink-0">${subLabel}</span>` : ''}
+        </button>
+        <div class="relative h-9 flex-shrink-0" style="width:${totalW}px;background:repeating-linear-gradient(to left, transparent, transparent ${dayColW - 1}px, var(--border) ${dayColW - 1}px, var(--border) ${dayColW}px);">
+          <button type="button" ${clickAttrs} class="absolute top-1.5 h-6 rounded-lg border px-1.5 flex items-center justify-between text-[10px] font-bold overflow-hidden transition hover:brightness-110" style="right:${rightPx}px;width:${widthPx}px;background:${colorBg};border-color:${colorBorder};color:${colorInk};">
+            ${pct !== null ? `<span class="absolute inset-y-0 right-0 opacity-25" style="width:${pct}%;background:${colorBorder};"></span>` : ''}
+            <span class="relative truncate">${escapeHTML(label)}</span>
+          </button>
+        </div>
+      </div>
+    `;
+  };
+
+  return `
+    <div class="pastel-card p-3 sm:p-4 mb-4 sm:mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <h2 class="font-extrabold text-sm flex items-center gap-1.5"><i data-lucide="gantt-chart" class="w-4 h-4" style="color:var(--brand-ink);"></i> تایم‌لاین و گانت چارت</h2>
+          <span class="text-[10px] text-muted hidden sm:inline">برای ویرایش روی هر نوار کلیک کنید</span>
+        </div>
+        <button type="button" data-action="quick-add-for-date" data-iso="${TODAY_ISO}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-white flex items-center gap-1" style="background:var(--brand-solid);">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> افزودن به تایم‌لاین
+        </button>
+      </div>
+
+      <div class="overflow-x-auto rounded-2xl border" style="border-color:var(--border);">
+        <div style="min-width:${totalW + 144}px;">
+          <!-- Header -->
+          <div class="flex items-center border-b" style="background:var(--surface);border-color:var(--border);">
+            <div class="sticky right-0 z-10 w-36 sm:w-48 flex-shrink-0 px-2.5 py-2 text-[11px] font-extrabold text-muted border-l" style="background:var(--surface);border-color:var(--border);">عنوان / پروژه</div>
+            <div class="flex flex-shrink-0" style="width:${totalW}px;">
+              ${days.map(d => {
+                const j = isoToJalali(d);
+                const isToday = d === TODAY_ISO;
+                const isFri = j.wd === 6;
+                return `
+                  <button type="button" data-action="open-day" data-iso="${d}" title="${formatJalaliFull(d)}" class="flex-shrink-0 text-center py-1 text-[9px] border-l flex flex-col items-center justify-center" style="width:${dayColW}px;border-color:var(--border);${isToday ? 'background:var(--brand-solid);color:#FFFFFF;font-weight:800;' : isFri ? 'color:var(--danger-ink);' : 'color:var(--muted);'}">
+                    <span>${toPersianDigits(j.jd)}</span>
+                    <span class="opacity-75">${j.wdName[0]}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Rows -->
+          ${ganttProjects.length === 0 && ganttTasks.length === 0
+            ? '<div class="p-6 text-center text-xs text-muted">در این بازه کار یا پروژه‌ای برای نمایش در تایم‌لاین ثبت نشده است.</div>'
+            : `
+              ${ganttProjects.map(p => {
+                const secDates = p.sections.map(s => s.date).filter(Boolean).sort();
+                const sISO = secDates[0] || firstISO;
+                const eISO = p.deadline || secDates[secDates.length - 1] || lastISO;
+                const pct = p.sections.length ? Math.round((p.sections.filter(s => s.done).length / p.sections.length) * 100) : 0;
+                return renderBarRow(p.title, `${toPersianDigits(pct)}٪`, sISO, eISO < sISO ? sISO : eISO, 'var(--sky-bg)', 'var(--sky-ink)', 'var(--sky-ink)', pct, `data-action="open-day" data-iso="${sISO}"`);
+              }).join('')}
+              ${ganttTasks.map(t => {
+                const sISO = t.date || TODAY_ISO;
+                const eISO = (!t.isReminder && t.deadline && t.deadline >= sISO) ? t.deadline : sISO;
+                const isDone = !t.isReminder && t.status === 'done';
+                let bg = 'var(--brand-bg)', br = 'var(--brand-solid)', ink = 'var(--brand-ink)';
+                if (t.isReminder) { bg = 'var(--rem-bg)'; br = 'var(--rem-border)'; ink = 'var(--rem-ink)'; }
+                else if (isDone) { bg = 'var(--ok-bg)'; br = 'var(--ok-ink)'; ink = 'var(--ok-ink)'; }
+                else if (t.isExam || t.type === 'امتحان') { bg = 'var(--danger-bg)'; br = 'var(--danger-border)'; ink = 'var(--danger-ink)'; }
+                else if (t.priority === 'بالا') { bg = 'var(--warn-bg)'; br = 'var(--warn-border)'; ink = 'var(--warn-ink)'; }
+                const badge = t.isReminder ? 'یادآوری' : formatJalaliShort(sISO);
+                return renderBarRow(t.title, badge, sISO, eISO, bg, br, ink, null, `data-action="edit-task" data-id="${t.id}"`);
+              }).join('')}
+            `
+          }
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderRollingMonthlyView() {
-  const startISO = addDaysISO(TODAY_ISO, -7);
-  const days = Array.from({ length: 35 }, (_, i) => addDaysISO(startISO, i));
+  const { days, leadingBlanks, label, sub } = getMonthlyDaysRange();
+  const monthlyViewMode = state.monthlyViewMode || 'calendar';
+  const monthlyRangeMode = state.monthlyRangeMode || 'jalali';
+
   const rangeTasks = state.tasks.filter(t => days.includes(t.date));
-  const remainingTasks = rangeTasks.filter(t => t.status !== 'done' && t.status !== 'canceled');
-  const exams = rangeTasks.filter(t => t.isExam || t.type === 'امتحان' || t.priority === 'بالا');
+  const remainingTasks = rangeTasks.filter(t => (!t.isReminder && t.status !== 'done' && t.status !== 'canceled') || (t.isReminder && t.date >= TODAY_ISO));
+  const examsAndReminders = rangeTasks.filter(t => t.isExam || t.type === 'امتحان' || t.priority === 'بالا' || t.isReminder);
   const doneProjects = state.projects.filter(isProjectComplete);
   const pendingProjects = state.projects.filter(p => !isProjectComplete(p));
   const totalFocusMins = rangeTasks.reduce((a, b) => a + Number(b.durationMinutes || 0), 0) + Number(state.focusOnlyMinutes || 0);
   const totalExp = state.expenses.filter(e => days.includes(e.date)).reduce((a, b) => a + Number(b.amount || 0), 0);
 
-  document.getElementById('view-title').textContent = `این ماه — ${formatJalaliShort(days[0])} تا ${formatJalaliShort(days[34])}`;
-  document.getElementById('view-subtitle').textContent = 'از یک هفته قبل تا چهار هفته بعد از امروز';
+  document.getElementById('view-title').textContent = `برنامه‌ریزی ماهانه — ${label}`;
+  document.getElementById('view-subtitle').textContent = sub;
 
   const html = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 pastel-card px-3 py-2">
+      <div class="flex items-center gap-2">
+        <button type="button" data-action="shift-month" data-delta="-1" class="flex items-center gap-1 text-xs font-bold text-muted hover:opacity-80"><i data-lucide="chevron-right" class="w-4 h-4"></i> قبلی</button>
+        <span class="text-xs font-extrabold px-2" style="color:var(--brand-ink);">${label}</span>
+        <button type="button" data-action="reset-month" class="px-2 py-0.5 rounded-lg surface-box text-[10px] font-bold text-muted">امروز</button>
+        <button type="button" data-action="shift-month" data-delta="1" class="flex items-center gap-1 text-xs font-bold text-muted hover:opacity-80">بعدی <i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex items-center gap-1 p-1 rounded-xl surface-box">
+          <button type="button" data-action="set-monthly-range" data-mode="jalali" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="${monthlyRangeMode === 'jalali' ? 'background:var(--card);color:var(--ink);' : 'color:var(--muted);'}">ماه شمسی</button>
+          <button type="button" data-action="set-monthly-range" data-mode="rolling" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="${monthlyRangeMode === 'rolling' ? 'background:var(--card);color:var(--ink);' : 'color:var(--muted);'}">۳۵ روزه</button>
+        </div>
+        <div class="flex items-center gap-1 p-1 rounded-xl surface-box">
+          <button type="button" data-action="set-monthly-view" data-mode="calendar" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1" style="${monthlyViewMode === 'calendar' ? 'background:var(--brand-solid);color:#FFFFFF;' : 'color:var(--muted);'}">
+            <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> تقویمی
+          </button>
+          <button type="button" data-action="set-monthly-view" data-mode="gantt" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1" style="${monthlyViewMode === 'gantt' ? 'background:var(--brand-solid);color:#FFFFFF;' : 'color:var(--muted);'}">
+            <i data-lucide="gantt-chart" class="w-3.5 h-3.5"></i> تایم‌لاین / گانت
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-4 sm:mb-5">
       <div class="pastel-card p-3"><div class="text-[11px] font-bold" style="color:var(--brand-ink);">زمان تمرکز کل</div><div class="text-base sm:text-lg font-extrabold mt-0.5">${formatDuration(totalFocusMins)}</div></div>
-      <div class="pastel-card p-3"><div class="text-[11px] font-bold" style="color:var(--sky-ink);">کارهای باقی‌مانده</div><div class="text-base sm:text-lg font-extrabold mt-0.5">${toPersianDigits(remainingTasks.length)} مورد</div></div>
+      <div class="pastel-card p-3"><div class="text-[11px] font-bold" style="color:var(--sky-ink);">کارها و یادآوری‌های پیش‌رو</div><div class="text-base sm:text-lg font-extrabold mt-0.5">${toPersianDigits(remainingTasks.length)} مورد</div></div>
       <div class="pastel-card p-3"><div class="text-[11px] font-bold" style="color:var(--warn-ink);">مجموع مخارج</div><div class="text-base sm:text-lg font-extrabold mt-0.5">${toPersianDigits(totalExp.toLocaleString())} ت</div></div>
       <div class="pastel-card p-3"><div class="text-[11px] font-bold" style="color:var(--ok-ink);">پروژه‌های تکمیل‌شده</div><div class="text-base sm:text-lg font-extrabold mt-0.5">${toPersianDigits(doneProjects.length)} از ${toPersianDigits(state.projects.length)}</div></div>
     </div>
 
     <section class="pastel-card p-3 sm:p-4 mb-4 sm:mb-5">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-extrabold flex items-center gap-1" style="color:var(--danger-ink);"><i data-lucide="calendar-plus" class="w-4 h-4"></i> ثبت امتحان یا کار مهم:</span>
-        <input id="monthly-exam-title" type="text" placeholder="عنوان..." class="flex-1 min-w-[150px] px-3 py-1.5 rounded-xl border text-xs">
+        <span class="text-xs font-extrabold flex items-center gap-1" style="color:var(--brand-ink);"><i data-lucide="calendar-plus" class="w-4 h-4"></i> ثبت سریع:</span>
+        <input id="monthly-exam-title" type="text" placeholder="عنوان کار، امتحان یا یادآوری..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border text-xs">
+        <select id="monthly-quick-kind" class="px-2 py-1.5 rounded-xl border text-xs font-bold">
+          <option value="task">تسک</option>
+          <option value="reminder">یادآوری (بدون تیک)</option>
+          <option value="exam">امتحان</option>
+        </select>
         ${renderJalaliPickerHTML('m-exam-date', TODAY_ISO)}
-        <button type="button" id="add-monthly-exam-btn" class="px-4 py-1.5 rounded-xl text-white text-xs font-bold" style="background:var(--danger-border);">ثبت</button>
+        <button type="button" id="add-monthly-exam-btn" class="px-4 py-1.5 rounded-xl text-white text-xs font-bold" style="background:var(--brand-solid);">ثبت</button>
       </div>
     </section>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 mb-4 sm:mb-5">
-      <div class="lg:col-span-7 pastel-card p-3 sm:p-4">
-        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-bold text-muted mb-2">
-          ${J_WEEKDAYS.map(w => `<div>${w}</div>`).join('')}
-        </div>
-        <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
-          ${days.map(d => {
-            const j = isoToJalali(d);
-            const dTasks = state.tasks.filter(t => t.date === d);
-            const isToday = d === TODAY_ISO;
-            const isPast = d < TODAY_ISO;
-            const hasExam = dTasks.some(t => t.isExam || t.type === 'امتحان');
-            const hasWarn = dTasks.some(t => t.priority === 'بالا' && t.status !== 'done');
-            const cellStyle = isToday
-              ? 'background:var(--brand-bg);border-color:var(--brand-solid);'
-              : hasExam ? 'background:var(--danger-bg);border-color:var(--danger-border);'
-              : hasWarn ? 'background:var(--warn-bg);border-color:var(--warn-border);'
-              : isPast ? 'background:var(--past-bg);border-color:var(--border);opacity:0.65;'
-              : 'background:var(--surface);border-color:var(--border);';
-            return `
-              <button type="button" data-action="open-day" data-iso="${d}" class="p-1.5 sm:p-2 rounded-xl border text-right min-h-[54px] sm:min-h-[66px] flex flex-col justify-between transition" style="${cellStyle}">
-                <div class="flex items-center justify-between w-full">
-                  <span class="text-[11px] sm:text-xs font-extrabold">${toPersianDigits(j.jd)}</span>
-                  <span class="text-[9px] text-muted hidden sm:inline">${j.mName}</span>
-                </div>
-                <div class="flex flex-wrap gap-0.5 sm:gap-1 mt-1">
-                  ${dTasks.slice(0, 5).map(t => `<span class="w-1.5 h-1.5 rounded-full" style="background:${t.isExam || t.type === 'امتحان' ? 'var(--danger-ink)' : t.status === 'done' ? 'var(--ok-ink)' : 'var(--sky-ink)'}"></span>`).join('')}
-                </div>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      </div>
+    ${monthlyViewMode === 'gantt' ? renderMonthlyGanttHTML(days) : ''}
 
-      <div class="lg:col-span-5 space-y-3 sm:space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 mb-4 sm:mb-5">
+      ${monthlyViewMode === 'calendar' ? `
+        <div class="lg:col-span-8 pastel-card p-2.5 sm:p-4">
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-bold text-muted mb-2">
+            ${J_WEEKDAYS.map(w => `<div class="truncate">${w}</div>`).join('')}
+          </div>
+          <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+            ${Array.from({ length: leadingBlanks }, () => '<div class="min-h-[68px] sm:min-h-[86px]"></div>').join('')}
+            ${days.map(d => {
+              const j = isoToJalali(d);
+              const dTasks = state.tasks.filter(t => t.date === d);
+              const isToday = d === TODAY_ISO;
+              const isPast = d < TODAY_ISO;
+              const hasExam = dTasks.some(t => !t.isReminder && (t.isExam || t.type === 'امتحان'));
+              const hasWarn = dTasks.some(t => !t.isReminder && t.priority === 'بالا' && t.status !== 'done');
+              const cellStyle = isToday
+                ? 'background:var(--brand-bg);border-color:var(--brand-solid);'
+                : hasExam ? 'background:var(--danger-bg);border-color:var(--danger-border);'
+                : hasWarn ? 'background:var(--warn-bg);border-color:var(--warn-border);'
+                : isPast ? 'background:var(--past-bg);border-color:var(--border);opacity:0.75;'
+                : 'background:var(--surface);border-color:var(--border);';
+              return `
+                <div class="p-1 sm:p-1.5 rounded-xl border text-right min-h-[68px] sm:min-h-[88px] flex flex-col justify-between transition" style="${cellStyle}">
+                  <div class="flex items-center justify-between w-full gap-0.5 mb-1">
+                    <button type="button" data-action="open-day" data-iso="${d}" class="text-[11px] sm:text-xs font-extrabold hover:underline">${toPersianDigits(j.jd)}</button>
+                    <button type="button" title="افزودن به ${formatJalaliShort(d)}" data-action="quick-add-for-date" data-iso="${d}" class="w-4 h-4 sm:w-5 sm:h-5 rounded flex items-center justify-center text-muted hover:opacity-100 opacity-75" style="background:var(--card);">
+                      <i data-lucide="plus" class="w-2.5 h-2.5 sm:w-3 sm:h-3"></i>
+                    </button>
+                  </div>
+                  <div class="space-y-0.5 w-full">
+                    ${dTasks.slice(0, 3).map(t => {
+                      const isDone = !t.isReminder && t.status === 'done';
+                      const pillStyle = t.isReminder
+                        ? 'background:var(--rem-bg);color:var(--rem-ink);border:1px solid var(--rem-border);'
+                        : isDone ? 'background:var(--ok-bg);color:var(--ok-ink);text-decoration:line-through;'
+                        : (t.isExam || t.type === 'امتحان') ? 'background:var(--danger-border);color:#FFFFFF;'
+                        : 'background:var(--card);color:var(--ink);';
+                      return `<button type="button" data-action="edit-task" data-id="${t.id}" class="w-full text-right text-[9px] sm:text-[10px] font-bold truncate px-1 py-0.5 rounded block" style="${pillStyle}">${escapeHTML(t.title)}</button>`;
+                    }).join('')}
+                    ${dTasks.length > 3 ? `<button type="button" data-action="open-day" data-iso="${d}" class="text-[9px] font-bold text-muted px-1">+${toPersianDigits(dTasks.length - 3)} بیشتر</button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="${monthlyViewMode === 'calendar' ? 'lg:col-span-4' : 'lg:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5'} space-y-3 sm:space-y-4">
         <section class="pastel-card p-3.5 sm:p-4">
-          <h2 class="font-extrabold text-sm flex items-center gap-2 mb-3" style="color:var(--sky-ink);"><i data-lucide="list-todo" class="w-4 h-4"></i> کارهای باقی‌مانده</h2>
-          <div class="space-y-2 max-h-52 overflow-y-auto">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-extrabold text-sm flex items-center gap-2" style="color:var(--sky-ink);"><i data-lucide="list-todo" class="w-4 h-4"></i> کارهای باقی‌مانده</h2>
+            <button type="button" data-action="quick-add-for-date" data-iso="${TODAY_ISO}" class="px-2 py-1 rounded-lg text-[10px] font-bold text-white" style="background:var(--brand-solid);">+ جدید</button>
+          </div>
+          <div class="space-y-2 max-h-60 overflow-y-auto">
             ${remainingTasks.length === 0 ? '<p class="text-xs text-muted">کار باقی‌مانده‌ای نیست!</p>' : remainingTasks.map(t => `
-              <div class="p-2.5 rounded-xl surface-box text-xs flex items-center justify-between gap-2">
-                <button type="button" data-action="task-status" data-id="${t.id}" data-status="done" class="flex items-center gap-2 text-right flex-1 min-w-0">
-                  <span class="w-4 h-4 rounded border inline-block flex-shrink-0" style="border-color:var(--sky-ink);"></span>
-                  <span class="font-semibold truncate">${t.title}</span>
-                </button>
-                <span class="text-[10px] text-muted flex-shrink-0">${formatJalaliShort(t.date)}</span>
+              <div class="p-2 rounded-xl text-xs flex items-center justify-between gap-2 border" style="${t.isReminder ? 'background:var(--rem-bg);border-color:var(--rem-border);' : 'background:var(--surface);border-color:var(--border);'}">
+                ${t.isReminder ? `
+                  <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <i data-lucide="bell-ring" class="w-3.5 h-3.5 flex-shrink-0" style="color:var(--rem-ink);"></i>
+                    <span class="font-bold truncate" style="color:var(--rem-ink);">${escapeHTML(t.title)}</span>
+                  </div>
+                ` : `
+                  <button type="button" data-action="task-status" data-id="${t.id}" data-status="done" class="flex items-center gap-2 text-right flex-1 min-w-0">
+                    <span class="w-4 h-4 rounded border inline-block flex-shrink-0" style="border-color:var(--sky-ink);"></span>
+                    <span class="font-semibold truncate">${escapeHTML(t.title)}</span>
+                  </button>
+                `}
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  <span class="text-[10px] text-muted">${formatJalaliShort(t.date)}</span>
+                  <button type="button" data-action="edit-task" data-id="${t.id}" class="p-1 rounded surface-box" style="color:var(--sky-ink);"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                  <button type="button" data-action="delete-task" data-id="${t.id}" class="p-1 rounded text-muted hover:opacity-75"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                </div>
               </div>
             `).join('')}
           </div>
         </section>
 
         <section class="pastel-card p-3.5 sm:p-4">
-          <h2 class="font-extrabold text-sm flex items-center gap-2 mb-2.5" style="color:var(--danger-ink);"><i data-lucide="calendar-clock" class="w-4 h-4"></i> امتحانات و کارهای مهم</h2>
-          <div class="space-y-2">
-            ${exams.map(t => `
-              <button type="button" data-action="open-day" data-iso="${t.date}" class="w-full text-right p-2.5 rounded-xl border text-xs flex justify-between items-center" style="background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-ink);">
-                <span class="font-bold truncate">${t.title}</span>
-                <span class="text-[10px] flex-shrink-0">${formatJalaliShort(t.date)}</span>
-              </button>
+          <h2 class="font-extrabold text-sm flex items-center gap-2 mb-2.5" style="color:var(--danger-ink);"><i data-lucide="calendar-clock" class="w-4 h-4"></i> امتحانات، یادآوری‌ها و کارهای مهم</h2>
+          <div class="space-y-2 max-h-60 overflow-y-auto">
+            ${examsAndReminders.length === 0 ? '<p class="text-xs text-muted">موردی ثبت نشده.</p>' : examsAndReminders.map(t => `
+              <div class="p-2 rounded-xl border text-xs flex justify-between items-center gap-2" style="${t.isReminder ? 'background:var(--rem-bg);border-color:var(--rem-border);color:var(--rem-ink);' : 'background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-ink);'}">
+                <button type="button" data-action="edit-task" data-id="${t.id}" class="font-bold truncate text-right flex-1 min-w-0 hover:underline">${escapeHTML(t.title)}</button>
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  <span class="text-[10px]">${formatJalaliShort(t.date)}</span>
+                  <button type="button" data-action="delete-task" data-id="${t.id}" class="p-1 rounded opacity-75 hover:opacity-100"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                </div>
+              </div>
             `).join('')}
           </div>
         </section>
@@ -3189,24 +3773,70 @@ function bindDynamicInputs() {
   if (prevBtn) prevBtn.onclick = () => { state.selectedDate = addDaysISO(state.selectedDate, -1); renderApp(); };
   if (nextBtn) nextBtn.onclick = () => { state.selectedDate = addDaysISO(state.selectedDate, 1); renderApp(); };
 
+  const toggleExtraBtn = document.getElementById('toggle-new-task-extra');
+  const extraBox = document.getElementById('new-task-extra-box');
+  if (toggleExtraBtn && extraBox) {
+    toggleExtraBtn.onclick = () => extraBox.classList.toggle('hidden');
+  }
+  const renderDailyDraftSubs = () => {
+    const el = document.getElementById('daily-draft-subs-list');
+    if (!el) return;
+    el.innerHTML = draftDailySubtasks.map((s, idx) => `
+      <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-xs" style="background:var(--card);border-color:var(--border);">
+        <span class="truncate">${escapeHTML(s.title)}</span>
+        <button type="button" onclick="draftDailySubtasks.splice(${idx},1);this.parentElement.remove();" class="text-muted"><i data-lucide="x" class="w-3 h-3"></i></button>
+      </div>
+    `).join('');
+    if (window.lucide) lucide.createIcons();
+  };
+  const dailyAddSubBtn = document.getElementById('daily-add-sub-btn');
+  const dailySubInp = document.getElementById('daily-new-sub-input');
+  if (dailyAddSubBtn && dailySubInp) {
+    dailyAddSubBtn.onclick = () => {
+      const val = dailySubInp.value.trim();
+      if (!val) return;
+      draftDailySubtasks.push({ id: uid(), title: val, done: false });
+      dailySubInp.value = '';
+      renderDailyDraftSubs();
+    };
+    dailySubInp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); dailyAddSubBtn.click(); } };
+  }
+
   const addTaskBtn = document.getElementById('add-task-btn');
   if (addTaskBtn) addTaskBtn.onclick = () => {
     const title = document.getElementById('new-task-title').value.trim();
-    if (!title) return showToast('عنوان کار را بنویسید');
+    if (!title) return showToast('عنوان را بنویسید');
     const type = document.getElementById('new-task-type').value;
     const priority = document.getElementById('new-task-prio').value;
+    const isReminder = document.getElementById('new-task-kind')?.value === 'reminder';
     const deadline = readJalaliPickerISO('new-task-dl');
-    state.tasks.unshift({ id: uid(), title, date: state.selectedDate, deadline, type, priority, status: 'pending', durationMinutes: 0, projectId: '', isExam: type === 'امتحان' });
-    renderApp(); showToast('کار جدید اضافه شد');
+    const note = (document.getElementById('new-task-note')?.value || '').trim();
+    const subtasks = draftDailySubtasks.map(s => ({ ...s }));
+    draftDailySubtasks = [];
+    state.tasks.unshift({
+      id: uid(), title, date: state.selectedDate, deadline, type, priority,
+      status: 'pending', durationMinutes: 0, projectId: '',
+      isExam: type === 'امتحان', isReminder, note, subtasks
+    });
+    renderApp(); showToast(isReminder ? 'یادآوری اضافه شد' : 'کار جدید اضافه شد');
   };
 
   const addMonthlyExamBtn = document.getElementById('add-monthly-exam-btn');
   if (addMonthlyExamBtn) addMonthlyExamBtn.onclick = () => {
     const title = document.getElementById('monthly-exam-title').value.trim();
-    if (!title) return showToast('عنوان امتحان را بنویسید');
+    if (!title) return showToast('عنوان را بنویسید');
     const dateISO = readJalaliPickerISO('m-exam-date');
-    state.tasks.unshift({ id: uid(), title, date: dateISO, deadline: dateISO, type: 'امتحان', priority: 'بالا', status: 'pending', durationMinutes: 0, projectId: '', isExam: true });
-    renderApp(); showToast('امتحان ثبت شد');
+    const kind = document.getElementById('monthly-quick-kind')?.value || 'exam';
+    const isReminder = kind === 'reminder';
+    const isExam = kind === 'exam';
+    state.tasks.unshift({
+      id: uid(), title, date: dateISO, deadline: dateISO,
+      type: isExam ? 'امتحان' : (isReminder ? 'شخصی' : 'تمرین'),
+      priority: isExam ? 'بالا' : 'متوسط',
+      status: 'pending', durationMinutes: 0, projectId: '',
+      isExam, isReminder, note: '', subtasks: []
+    });
+    renderApp(); showToast(isReminder ? 'یادآوری ثبت شد' : isExam ? 'امتحان ثبت شد' : 'کار ثبت شد');
   };
 
   const journalEl = document.getElementById('journal-textarea');
@@ -3493,11 +4123,15 @@ document.addEventListener('click', (e) => {
     if (!sec) return;
     activeEditTaskId = '';
     activeEditSec = { pid: p.id, sid: sec.id };
+    document.getElementById('et-kind-wrap').classList.add('hidden');
+    document.getElementById('et-status-wrap').classList.remove('hidden');
+    document.getElementById('et-subtasks-wrap').classList.add('hidden');
     document.getElementById('et-title').value = sec.name;
     document.getElementById('et-type').innerHTML = `<option value="پروژه">پروژه</option>`;
     document.getElementById('et-prio').value = sec.priority || 'متوسط';
     document.getElementById('et-status').value = sec.status || (sec.done ? 'done' : 'pending');
     document.getElementById('et-mins').value = Number(sec.durationMinutes || 0);
+    document.getElementById('et-note').value = sec.note || '';
     document.getElementById('et-date-picker').innerHTML = renderJalaliPickerHTML('et-date', sec.date || TODAY_ISO);
     document.getElementById('et-deadline-picker').innerHTML = renderJalaliPickerHTML('et-dl', sec.deadline || p.deadline || TODAY_ISO);
     document.getElementById('edit-task-modal').classList.remove('hidden');
@@ -3508,15 +4142,87 @@ document.addEventListener('click', (e) => {
     activeEditTaskId = actEl.dataset.id;
     const t = state.tasks.find(x => x.id === activeEditTaskId);
     if (!t) return;
+    document.getElementById('et-kind-wrap').classList.remove('hidden');
+    document.getElementById('et-subtasks-wrap').classList.remove('hidden');
     document.getElementById('et-title').value = t.title;
+    document.getElementById('et-kind').value = t.isReminder ? 'reminder' : 'task';
+    document.getElementById('et-status-wrap').classList.toggle('hidden', !!t.isReminder);
     document.getElementById('et-type').innerHTML = getTagsByCat('task').map(tg => `<option value="${tg.name}" ${tg.name === t.type ? 'selected' : ''}>${tg.name}</option>`).join('');
     document.getElementById('et-prio').value = t.priority;
     document.getElementById('et-status').value = t.status;
     document.getElementById('et-mins').value = Number(t.durationMinutes || 0);
+    document.getElementById('et-note').value = t.note || '';
+    draftEditSubtasks = (t.subtasks || []).map(s => ({ ...s }));
+    renderModalSubtasks('et');
     document.getElementById('et-date-picker').innerHTML = renderJalaliPickerHTML('et-date', t.date || TODAY_ISO);
     document.getElementById('et-deadline-picker').innerHTML = renderJalaliPickerHTML('et-dl', t.deadline || t.date);
     document.getElementById('edit-task-modal').classList.remove('hidden');
     if (window.lucide) lucide.createIcons();
+  }
+  else if (act === 'quick-add-for-date') {
+    openQuickAddModal(actEl.dataset.iso || state.selectedDate || TODAY_ISO);
+  }
+  else if (act === 'toggle-task-note') {
+    const tid = actEl.dataset.id;
+    if (expandedTaskNotes.has(tid)) expandedTaskNotes.delete(tid);
+    else expandedTaskNotes.add(tid);
+    renderApp({ skipSave: true });
+  }
+  else if (act === 'toggle-task-subtasks') {
+    const tid = actEl.dataset.id;
+    if (expandedTaskSubtasks.has(tid)) expandedTaskSubtasks.delete(tid);
+    else expandedTaskSubtasks.add(tid);
+    renderApp({ skipSave: true });
+  }
+  else if (act === 'toggle-subtask') {
+    const t = state.tasks.find(x => x.id === actEl.dataset.id);
+    const sub = t && (t.subtasks || []).find(s => s.id === actEl.dataset.sid);
+    if (sub) { sub.done = !sub.done; renderApp(); }
+  }
+  else if (act === 'delete-subtask') {
+    const t = state.tasks.find(x => x.id === actEl.dataset.id);
+    if (t && t.subtasks) { t.subtasks = t.subtasks.filter(s => s.id !== actEl.dataset.sid); renderApp(); }
+  }
+  else if (act === 'add-inline-subtask') {
+    const tid = actEl.dataset.id;
+    const t = state.tasks.find(x => x.id === tid);
+    const inp = document.querySelector(`[data-inline-sub-input="${tid}"]`);
+    const title = inp && inp.value.trim();
+    if (t && title) {
+      t.subtasks = t.subtasks || [];
+      t.subtasks.push({ id: uid(), title, done: false });
+      expandedTaskSubtasks.add(tid);
+      renderApp();
+    }
+  }
+  else if (act === 'set-task-view') {
+    state.taskViewMode = actEl.dataset.mode || 'list';
+    renderApp();
+  }
+  else if (act === 'set-monthly-view') {
+    state.monthlyViewMode = actEl.dataset.mode || 'calendar';
+    renderApp();
+  }
+  else if (act === 'set-monthly-range') {
+    state.monthlyRangeMode = actEl.dataset.mode || 'jalali';
+    state.monthlyOffset = 0;
+    renderApp();
+  }
+  else if (act === 'shift-month') {
+    state.monthlyOffset = Number(state.monthlyOffset || 0) + Number(actEl.dataset.delta || 0);
+    renderApp();
+  }
+  else if (act === 'reset-month') {
+    state.monthlyOffset = 0;
+    renderApp();
+  }
+  else if (act === 'shift-week') {
+    state.selectedDate = addDaysISO(state.selectedDate, Number(actEl.dataset.delta || 0) * 7);
+    renderApp();
+  }
+  else if (act === 'reset-week') {
+    state.selectedDate = TODAY_ISO;
+    renderApp();
   }
   else if (act === 'set-weather') { getDailyMeta(state.selectedDate).weather = actEl.dataset.val; renderApp(); }
   else if (act === 'set-mood') { getDailyMeta(state.selectedDate).mood = actEl.dataset.val; renderApp(); }
@@ -3702,6 +4408,102 @@ document.getElementById('fm-start-btn').onclick = () => {
   togglePomo();
 };
 
+let draftEditSubtasks = [];
+let draftQuickSubtasks = [];
+let draftDailySubtasks = [];
+
+function renderModalSubtasks(prefix) {
+  const list = prefix === 'et' ? draftEditSubtasks : draftQuickSubtasks;
+  const el = document.getElementById(`${prefix}-subtasks-list`);
+  if (!el) return;
+  el.innerHTML = list.length === 0
+    ? '<div class="text-[11px] text-muted">هنوز زیرموردی اضافه نشده</div>'
+    : list.map((s, idx) => `
+      <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border" style="background:var(--card);border-color:var(--border);">
+        <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+          <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleDraftSubtask('${prefix}', ${idx})" class="rounded">
+          <span class="truncate ${s.done ? 'line-through text-muted' : ''}">${escapeHTML(s.title)}</span>
+        </label>
+        <button type="button" onclick="removeDraftSubtask('${prefix}', ${idx})" class="text-muted hover:opacity-75 p-0.5"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+      </div>
+    `).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
+window.toggleDraftSubtask = (prefix, idx) => {
+  const list = prefix === 'et' ? draftEditSubtasks : draftQuickSubtasks;
+  if (list[idx]) { list[idx].done = !list[idx].done; renderModalSubtasks(prefix); }
+};
+window.removeDraftSubtask = (prefix, idx) => {
+  const list = prefix === 'et' ? draftEditSubtasks : draftQuickSubtasks;
+  list.splice(idx, 1);
+  renderModalSubtasks(prefix);
+};
+
+function openQuickAddModal(iso) {
+  const targetISO = iso || state.selectedDate || TODAY_ISO;
+  document.getElementById('qa-title').value = '';
+  document.getElementById('qa-kind').value = 'task';
+  document.getElementById('qa-type').innerHTML = getTagsByCat('task').map(tg => `<option value="${tg.name}">${tg.name}</option>`).join('');
+  document.getElementById('qa-prio').value = 'متوسط';
+  document.getElementById('qa-note').value = '';
+  document.getElementById('qa-new-subtask').value = '';
+  draftQuickSubtasks = [];
+  renderModalSubtasks('qa');
+  document.getElementById('qa-date-picker').innerHTML = renderJalaliPickerHTML('qa-date', targetISO);
+  document.getElementById('qa-deadline-picker').innerHTML = renderJalaliPickerHTML('qa-dl', targetISO);
+  document.getElementById('quick-add-task-modal').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+  setTimeout(() => document.getElementById('qa-title').focus(), 50);
+}
+
+document.getElementById('et-kind').onchange = (e) => {
+  document.getElementById('et-status-wrap').classList.toggle('hidden', e.target.value === 'reminder');
+};
+document.getElementById('et-add-subtask-btn').onclick = () => {
+  const inp = document.getElementById('et-new-subtask');
+  const title = inp.value.trim();
+  if (!title) return;
+  draftEditSubtasks.push({ id: uid(), title, done: false });
+  inp.value = '';
+  renderModalSubtasks('et');
+};
+document.getElementById('et-new-subtask').onkeydown = (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('et-add-subtask-btn').click(); }
+};
+
+document.getElementById('close-quick-add-modal').onclick = () => document.getElementById('quick-add-task-modal').classList.add('hidden');
+document.getElementById('qa-add-subtask-btn').onclick = () => {
+  const inp = document.getElementById('qa-new-subtask');
+  const title = inp.value.trim();
+  if (!title) return;
+  draftQuickSubtasks.push({ id: uid(), title, done: false });
+  inp.value = '';
+  renderModalSubtasks('qa');
+};
+document.getElementById('qa-new-subtask').onkeydown = (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('qa-add-subtask-btn').click(); }
+};
+document.getElementById('save-quick-add-btn').onclick = () => {
+  const title = document.getElementById('qa-title').value.trim();
+  if (!title) return showToast('عنوان را بنویسید');
+  const isReminder = document.getElementById('qa-kind').value === 'reminder';
+  const type = document.getElementById('qa-type').value;
+  const priority = document.getElementById('qa-prio').value;
+  const dateISO = readJalaliPickerISO('qa-date');
+  const dlISO = readJalaliPickerISO('qa-dl');
+  const note = document.getElementById('qa-note').value.trim();
+  state.tasks.unshift({
+    id: uid(), title, date: dateISO, deadline: dlISO < dateISO ? dateISO : dlISO,
+    type, priority, status: 'pending', durationMinutes: 0, projectId: '',
+    isExam: type === 'امتحان', isReminder, note,
+    subtasks: draftQuickSubtasks.map(s => ({ ...s }))
+  });
+  document.getElementById('quick-add-task-modal').classList.add('hidden');
+  renderApp();
+  showToast(isReminder ? 'یادآوری ثبت شد' : 'کار جدید اضافه شد');
+};
+
 document.getElementById('close-edit-task-modal').onclick = () => document.getElementById('edit-task-modal').classList.add('hidden');
 document.getElementById('save-edit-task-btn').onclick = () => {
   if (activeEditSec.pid && activeEditSec.sid) {
@@ -3715,6 +4517,7 @@ document.getElementById('save-edit-task-btn').onclick = () => {
       sec.durationMinutes = Math.max(0, Number(document.getElementById('et-mins').value || 0));
       sec.date = readJalaliPickerISO('et-date');
       sec.deadline = readJalaliPickerISO('et-dl');
+      sec.note = document.getElementById('et-note').value.trim();
       document.getElementById('edit-task-modal').classList.add('hidden');
       renderApp();
       showToast('تغییرات تسک پروژه ذخیره شد');
@@ -3724,13 +4527,16 @@ document.getElementById('save-edit-task-btn').onclick = () => {
   const t = state.tasks.find(x => x.id === activeEditTaskId);
   if (t) {
     t.title = document.getElementById('et-title').value.trim() || t.title;
+    t.isReminder = document.getElementById('et-kind').value === 'reminder';
     t.type = document.getElementById('et-type').value;
     t.isExam = t.type === 'امتحان';
     t.priority = document.getElementById('et-prio').value;
-    t.status = document.getElementById('et-status').value;
+    t.status = t.isReminder ? 'pending' : document.getElementById('et-status').value;
     t.durationMinutes = Math.max(0, Number(document.getElementById('et-mins').value || 0));
     t.date = readJalaliPickerISO('et-date');
     t.deadline = readJalaliPickerISO('et-dl');
+    t.note = document.getElementById('et-note').value.trim();
+    t.subtasks = draftEditSubtasks.map(s => ({ ...s }));
     document.getElementById('edit-task-modal').classList.add('hidden');
     renderApp();
     showToast('تغییرات ذخیره شد');
